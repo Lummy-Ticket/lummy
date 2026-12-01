@@ -11,6 +11,7 @@ import { NativeSelect } from "@/components/ui/select-menu";
 import { INTENTS } from "@/lib/chain/deployments";
 import { explorerAddress, shortAddress } from "@/lib/chain/format";
 import { useT } from "@/lib/i18n";
+import { FEATURES } from "@/lib/features";
 import { nearQuote, useNearOptions, type NearQuote } from "@/lib/payments/client";
 import { HeldAssets } from "@/components/checkout/HeldAssets";
 import { previewAmount } from "@/lib/near/held";
@@ -167,7 +168,8 @@ export default function NearPage() {
       const done = await postJson<Check>("/api/near/ticket-check", { sample });
       setCheck(done);
       const r = done.receipt;
-      if (r?.verified && r.signedText && r.signature && r.signingAddress) {
+      // The contract on NEAR was closed on 2 Dec 2026 (lib/features.ts): its name is free to take, so it is not asked.
+      if (FEATURES.nearRegistry && r?.verified && r.signedText && r.signature && r.signingAddress) {
         void postJson<OnNear>("/api/near/registry", { signedText: r.signedText, signature: r.signature, signer: r.signingAddress })
           .then(setOnNear)
           .catch(() => setOnNear(null));

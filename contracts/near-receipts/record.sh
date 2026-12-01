@@ -1,12 +1,13 @@
 #!/bin/bash
-# Takes a live TEE receipt from lummy.id and puts it to the registry contract on NEAR mainnet: who signed
+# Takes a live TEE receipt from lummy.id and puts it to a registry contract on NEAR: who signed
 # it, who "signed" it once one character is changed, and whether it is recorded. Reads only, unless you
 # pass an account of yours as the first argument: then it also records the receipt from that account
 # (0.01 NEAR, signed from your legacy keychain).
 #   bash record.sh                    ask only
 #   bash record.sh you.near           ask, then record (0.01 NEAR)
 set -euo pipefail
-C=${NEAR_REGISTRY:-lummy-receipts.near}
+# lummy-receipts.near was deleted on 2 Dec 2026 and its name is free (README.md): name a registry you deployed.
+C=${NEAR_REGISTRY:?set NEAR_REGISTRY to a registry contract you deployed}
 NET=${NEAR_NETWORK:-mainnet}
 T=$(mktemp -d)
 curl -s -X POST https://lummy.id/api/near/ticket-check -H 'content-type: application/json' -d '{"sample":"concert"}' > "$T/receipt.json"

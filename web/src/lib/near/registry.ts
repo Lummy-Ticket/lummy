@@ -3,8 +3,10 @@
 // through NEAR's public RPC: a view call needs no key and costs nothing, so every check on /near can be
 // checked once more by code that nobody runs.
 //
-// It is on NEAR mainnet since 13 Nov 2026 (lummy-receipts.near), after a day on testnet. A record there proves that `signer` signed `signedText`; that the signer
+// It was on NEAR mainnet from 13 Nov to 2 Dec 2026 (lummy-receipts.near), after a day on testnet. A record there proved that `signer` signed `signedText`; that the signer
 // lives inside a TEE is what the model's attestation report says (lib/tickets/near-ai.ts).
+// Closed since 2 Dec 2026: the account was deleted after the hackathon and its name is free to take, so
+// nothing calls this while FEATURES.nearRegistry is off (lib/features.ts).
 
 export const REGISTRY = {
   account: "lummy-receipts.near",

@@ -13,8 +13,9 @@ is over. It existed before NEAR HACKATHON. The hackathon entry is the NEAR work 
   `web/src/components/checkout/IntentsPanel.tsx`, `web/src/app/api/near/`, `web/src/app/api/cron/intents/`.
 - **A ticket check you can verify** in NEAR AI Cloud's TEE: `web/src/lib/tickets/near-ai.ts`,
   `web/src/lib/near/gpu.ts`, `web/src/app/near/page.tsx`.
-- **A contract on NEAR** (mainnet, `lummy-receipts.near`) that recovers the signer of a TEE receipt
-  itself and keeps recorded receipts: `contracts/near-receipts/` (Rust), asked by `web/src/lib/near/registry.ts`.
+- **A contract on NEAR** that recovers the signer of a TEE receipt itself and keeps recorded receipts:
+  `contracts/near-receipts/` (Rust). It ran on mainnet as `lummy-receipts.near` from 13 Nov to 2 Dec 2026, then
+  was deleted; the name is free now, so `web/src/lib/near/registry.ts` is behind `FEATURES.nearRegistry` (off).
 
 Everything before the tag `pre-hackathon` is baseline. The diff since that tag is the entry.
 

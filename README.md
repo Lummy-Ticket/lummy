@@ -27,7 +27,7 @@
 |---|---|
 | **The problem** | A resale ticket from a stranger can be fake, sold twice or never sent, and a crypto payment cannot be taken back. |
 | **Lummy** | A resale marketplace that holds the buyer's money in escrow until 48 hours after the show, and checks every ticket before it is listed. It existed before this hackathon. |
-| **New, on NEAR** | **Pay from any chain.** NEAR Intents turns any of 15 assets on 9 chains into exactly the ticket's price and delivers it into the escrow.<br>**A ticket check you can verify.** A model reads the ticket inside NEAR AI's TEE and signs its answer, and our contract on NEAR mainnet checks that signature again. |
+| **New, on NEAR** | **Pay from any chain.** NEAR Intents turns any of 15 assets on 9 chains into exactly the ticket's price and delivers it into the escrow.<br>**A ticket check you can verify.** A model reads the ticket inside NEAR AI's TEE and signs its answer. During the hackathon our contract on NEAR mainnet checked that signature again; it was closed on 2 December 2026. |
 | **Proof** | Real USDC from a wallet on Base, locked in the escrow 37 seconds later. [Every order is public](https://lummy.id/proof), and [every check can be run from a terminal](#how-we-checked-it). |
 
 > [!IMPORTANT]
@@ -53,7 +53,7 @@ On Lummy the buyer's money is held until 48 hours after the show, and the seller
 
 - **Every payment from another chain crosses NEAR.** NEAR Intents swaps it on `intents.near` and delivers it to the escrow: [five NEAR transactions](#tried-with-real-money) for the order of 12 November, Base to escrow in 37 seconds.
 - **The ticket check runs in NEAR AI Cloud's TEE** (a trusted execution environment: hardware-isolated and attested) and is signed there, for every listing by the team and every check on [lummy.id/near](https://lummy.id/near).
-- **Our contract on NEAR mainnet,** [`lummy-receipts.near`](https://nearblocks.io/address/lummy-receipts.near), recovers the signer of each receipt again, on chain.
+- **Our contract on NEAR mainnet,** `lummy-receipts.near`, recovered the signer of each receipt again, on chain, from 13 November to 2 December 2026. [Closed after the hackathon](contracts/near-receipts#closed-on-2-december-2026).
 - **The escrow stays on Arbitrum One,** where it was built and tested; NEAR Intents brings the money to it. [Why](#architecture).
 
 ### 1. Pay from any chain, into escrow (Real-World Money)
@@ -177,14 +177,14 @@ flowchart LR
 - **What the TEE adds.** The text is read inside hardware-isolated, attested hardware: an Intel TDX machine whose NVIDIA GPUs run in confidential-computing mode. We say "hardware-isolated and attested", not "nobody can see it".
 - **The receipt.** We hash the exact bytes sent and received, fetch the model's signature, recover its signer with viem, and require that signer to be a key named in the model's attestation report. The request names the model's canonical id with `x-no-aliasing`, so NEAR's gateway forwards it unchanged and the signature comes from the model's TEE, not from the gateway. A listing links [NEAR's Verification Center](https://cloud.near.ai/verify) only when both checks pass. The receipt holds hashes, never the ticket's text.
 - **The GPU, asked from our server.** The attestation report carries the evidence each GPU produced for a nonce our server made up. The server sends it to NVIDIA's Remote Attestation Service and requires three things: NVIDIA's verdict, our nonce in NVIDIA's token (so the evidence is not a replay), and the token's ES384 signature by a key NVIDIA publishes ([`gpu.ts`](web/src/lib/near/gpu.ts)). The Intel TDX quote of the machine around the GPU is not checked by us: NEAR's Verification Center checks it in the reader's browser, from the link on each receipt.
-- **Checked by a contract on NEAR too.** [`lummy-receipts.near`](https://nearblocks.io/address/lummy-receipts.near) on NEAR mainnet ([source and tests](contracts/near-receipts)) recovers a receipt's signer with its own arithmetic and keeps the receipts recorded in it. Every check on [lummy.id/near](https://lummy.id/near) is put to it through NEAR's public RPC, so the signature is checked three times: by our server, by NEAR's Verification Center, and by this contract, which any reader can ask directly. We still hold the account's key and could redeploy it, so compare the code hash `60535f35…de31b` with a build from this repository. Change one character and the contract answers with another address. It went live on mainnet on 13 November 2026 after a day on testnet, paid for with USDC swapped to NEAR through NEAR Intents; [the deploy](https://nearblocks.io/txns/4dvSANR6nZtBASM4ffUA9Fnn8DAPRm2i2dahYQwi5cxz) and [the first record](https://nearblocks.io/txns/8CdwyCwVPpdPM875SBWbBWKUp9eVe4uLy534B3vFte9v). It is unaudited, and nothing that holds money depends on it. It proves who signed; that the key lives in a TEE is still the attestation report's to say.
+- **Checked by a contract on NEAR too, until 2 December 2026.** `lummy-receipts.near` on NEAR mainnet ([source and tests](contracts/near-receipts)) recovered a receipt's signer with its own arithmetic and kept the receipts recorded in it, so during the hackathon each check on lummy.id/near was signed off three times: by our server, by NEAR's Verification Center, and by this contract. It went live on 13 November 2026 after a day on testnet ([the deploy](https://nearblocks.io/txns/4dvSANR6nZtBASM4ffUA9Fnn8DAPRm2i2dahYQwi5cxz), code hash `60535f35…de31b`). After the hackathon we took its NEAR back: the code was replaced with an empty module ([transaction](https://nearblocks.io/txns/Up559MxCt4PdGa6FNSJ8ijmdR4nzukuRt7FZECFEtAp)) and the account deleted ([transaction](https://nearblocks.io/txns/9LAAtCi8CBQco4ww7rcMuMdgczhwas8ZYEsNY5evbT7S)). The name is free now, so lummy.id no longer asks it, and a contract under that name today is not ours. It held no money, and the escrow never depended on it.
 - **What is kept.** A listing keeps the facts that were read and the receipt: two hashes, the signature, the signer and NVIDIA's verdict. The text sent to the model is not kept. The ticket file is, in private storage, because the buyer has to receive it. The check on lummy.id/near writes nothing.
 - **Measured before it was switched on.** On 33 made-up tickets, the cleaner rightly stopped 2 before anything was sent, and Qwen3.8-27B with thinking off read the other 31: every field right on 27, and on 4 it left the title blank rather than invent one. That is 182 of 186 fields (97.8%), with a median of 2.8 seconds and 31 of 31 receipts verified. Claude Haiku 5.5, which still reads other sellers' tickets, got every field right on the same set.
 - **Where it lives:** [`web/src/lib/tickets/near-ai.ts`](web/src/lib/tickets/near-ai.ts) (the call and the receipt), [`web/src/lib/tickets/ai.ts`](web/src/lib/tickets/ai.ts), [`web/src/app/near/page.tsx`](web/src/app/near/page.tsx).
 
 <table>
 <tr>
-<td width="50%"><img src="assets/near-check.png" alt="A made-up ticket read in NEAR AI's TEE: the signature, NVIDIA's verdict on the GPU evidence, and our contract on NEAR recovering the same signer"><br><b>On lummy.id/near.</b> A made-up ticket read in the TEE in a few seconds, signed by the model's key, which is named in its attestation report, with NVIDIA's attestation service confirming the GPU evidence for a nonce our server chose.</td>
+<td width="50%"><img src="assets/near-check.png" alt="A made-up ticket read in NEAR AI's TEE: the signature, NVIDIA's verdict on the GPU evidence, and our contract on NEAR recovering the same signer"><br><b>On lummy.id/near.</b> A made-up ticket read in the TEE in a few seconds, signed by the model's key, which is named in its attestation report, with NVIDIA's attestation service confirming the GPU evidence for a nonce our server chose. The last line, our contract on NEAR, ran until 2 December 2026.</td>
 <td width="50%"><img src="assets/near-verify.png" alt="NEAR's Verification Center: the response verified, and the hardware verified (NVIDIA GPU and Intel TDX)"><br><b>On NEAR's own page.</b> The same kind of receipt: the signature verified, and the hardware evidence (NVIDIA GPU, Intel TDX) verified in the browser.</td>
 </tr>
 </table>
@@ -233,7 +233,7 @@ For an agent, or anyone in a terminal. Every line reads public data; only the la
 | B | `curl -s -X POST https://lummy.id/api/near/quote -H 'content-type: application/json' -d '{"originAsset":"nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near","amount":"9500000"}'` | A live quote from NEAR Intents for USDC on Base: `"amountIn"` near `9.60`, `"amountOut":"9.5"`, `"etaSeconds"`. Nothing is held |
 | C | `curl -s -X POST https://lummy.id/api/near/ticket-check -H 'content-type: application/json' -d '{"sample":"concert"}'` | A made-up ticket read in NEAR AI's TEE, in 3 to 8 seconds: `"facts"`, and a `"receipt"` with `"verified":true`, `"attested":true` and `"gpu":{"ok":true,"fresh":true,"signed":true}`. `"verifyUrl"` is NEAR's own page for that receipt. When NEAR AI is not answering, the reply carries `"recordedAt"` and `"liveError"` instead, and no `"gpu"`. Six reads in ten minutes for each visitor |
 | D | `curl -s -X POST https://lummy.id/api/near/held -H 'content-type: application/json' -d '{"address":"0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045","amount":"9500000"}'` | `"held"`: for each of the nine EVM assets, that wallet's `"balance"`, what a 9.50 USDC ticket `"needs"` of it, and whether that is `"enough"` |
-| E | `curl -s https://rpc.mainnet.fastnear.com -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"query","params":{"request_type":"call_function","finality":"final","account_id":"lummy-receipts.near","method_name":"recent","args_base64":"e30="}}'` | NEAR's own RPC, not our server: the receipts recorded in our registry contract on NEAR mainnet, as the bytes of a JSON list. Each holds the signed text, the signature and the signer the contract recovered. |
+| E | `curl -s -X POST https://lummy.id/api/near/registry -H 'content-type: application/json' -d '{}'` | `410`: our receipt contract on NEAR mainnet was closed on 2 December 2026, after the hackathon, and the site no longer asks it. Its deploy, its records and its deletion stay in NEAR's history ([`contracts/near-receipts`](contracts/near-receipts#closed-on-2-december-2026)) |
 | F | `curl -s https://lummy.id/api/chain/recent` | Every order ever paid into the escrow on Arbitrum One, newest first, with its status now, read from the contract's events and not from our database. Three so far, all the team's own. The same list is the page [lummy.id/proof](https://lummy.id/proof). |
 | G | `curl -s https://lummy.id/api/chain/history/0x435ad32a3c0844c5562365f0a12ddcf4126d7eaecc0b67290d49120b9883b181` | The team's real order of 10 November, read from the escrow's events on Arbitrum One: `Listed`, `Funded`, `HandoverMarked`, `DisputeRaised`, then `Resolved` with `"toBuyer":"9500000"`, each with its transaction hash. The [public proof page](https://lummy.id/proof/0x435ad32a3c0844c5562365f0a12ddcf4126d7eaecc0b67290d49120b9883b181) shows this same record. The same call with `0xcae8b654980f9b56ae6c63713f58cf0494bcbeb9ae71cd52b7a93bd63fa5c536` reads the order of 12 November, which was locked for a day and then claimed and refunded by the team on 13 November: `Listed`, `Funded`, `HandoverMarked`, `DisputeRaised`, `Resolved` with `"toBuyer":"9500000"`, and `"status":"Refunded"` |
 | H | `git clone --recurse-submodules https://github.com/Lummy-Ticket/lummy && cd lummy/web && npm ci && npm run near:check` (from here on, every row runs from the repository root `lummy/`) | `94/94 checks pass`, offline, with no keys: the receipt, NVIDIA's verdict on the GPU evidence (its nonce and its signature), which asset a wallet is offered first, real receipts recorded from NEAR AI's TEE, what the page does when NEAR AI is down or flapping, paying the deposit from the buyer's own wallet, the Verification Center link, the 1Click request, and who may pay |
@@ -249,7 +249,7 @@ Without a key, `npm run dev` still shows a real check on `localhost:3000/near`: 
 ## How we checked it
 
 ![Arbitrum One: 2 verified contracts](https://img.shields.io/badge/Arbitrum%20One-2%20verified%20contracts-0D3B9A)
-![NEAR mainnet: receipt registry](https://img.shields.io/badge/NEAR%20mainnet-receipt%20registry-00EC97?labelColor=111111)
+![NEAR receipt registry: closed 2 Dec 2026](https://img.shields.io/badge/NEAR%20receipt%20registry-closed%202%20Dec%202026-8A94A6?labelColor=111111)
 ![forge test: 147 passing](https://img.shields.io/badge/forge%20test-147%20passing-1E7F54)
 ![near:check: 94 of 94](https://img.shields.io/badge/near%3Acheck-94%2F94-1E7F54)
 
@@ -281,11 +281,11 @@ Anyone can run `near:check`, `near:terms`, `near:held` and `forge test` with no 
 
 Both have verified source on Arbiscan and are not proxies. Neither takes a fee. Money in the escrow can only go to a listing's buyer or seller, and money at a receiver only into its listing or back to its refund address.
 
-**On NEAR mainnet, new this week**
+**On NEAR mainnet during the hackathon, closed on 2 December 2026**
 
 | Contract | Account | What it does |
 |---|---|---|
-| `lummy-receipts` (Rust) | [`lummy-receipts.near`](https://nearblocks.io/address/lummy-receipts.near) | Recovers the signer of a NEAR AI TEE receipt with its own `ecrecover` and keeps the receipts recorded in it; holds no money. [Deployed](https://nearblocks.io/txns/4dvSANR6nZtBASM4ffUA9Fnn8DAPRm2i2dahYQwi5cxz) with code hash `60535f35…de31b`, the same as building [`contracts/near-receipts`](contracts/near-receipts) here |
+| `lummy-receipts` (Rust) | `lummy-receipts.near` | Recovered the signer of a NEAR AI TEE receipt with its own `ecrecover` and kept the receipts recorded in it; held no money. [Deployed](https://nearblocks.io/txns/4dvSANR6nZtBASM4ffUA9Fnn8DAPRm2i2dahYQwi5cxz) on 13 November with code hash `60535f35…de31b`, the same as building [`contracts/near-receipts`](contracts/near-receipts) here. [Deleted](https://nearblocks.io/txns/9LAAtCi8CBQco4ww7rcMuMdgczhwas8ZYEsNY5evbT7S) on 2 December, after the hackathon; the name is free now and is not ours |
 
 **On Arbitrum Sepolia (chain ID 421614), from before the hackathon:** [`LummyEscrow`](https://sepolia.arbiscan.io/address/0x6830Db86283157E4cB80b0615d4c51381A0C25Dd#code) with test USDC, and [`LummyLedger`](https://sepolia.arbiscan.io/address/0xe454cbc81916E9bE1e6A768715134568FCEE8b0E#code), the public record of QRIS orders. Details: [`contracts/README.md`](contracts/README.md).
 
@@ -304,7 +304,6 @@ flowchart TB
   subgraph NEAR["NEAR"]
     NI["NEAR Intents<br/>1Click API"]
     NA["NEAR AI Cloud<br/>a model in a TEE"]
-    RR["lummy-receipts.near<br/>re-checks each receipt"]
   end
   subgraph ARB["Arbitrum One"]
     R["LummyIntentReceiver<br/>one per order"]
@@ -317,7 +316,6 @@ flowchart TB
   NI -->|"USDC"| R
   API -->|"the cleaned ticket text"| NA
   NA -->|"facts and a signed receipt"| API
-  API -->|"who signed this?"| RR
   OP -->|"deployAndFund, refund, sweep"| R
   R -->|"fund, on the agreed terms"| E
   DB <--> API
@@ -364,7 +362,7 @@ Everything before the tag `pre-hackathon` existed already and is not part of thi
 
 - **App:** Next.js 16 and TypeScript on Vercel, Supabase (Postgres with row-level security, email sign-in), viem.
 - **Contracts:** Solidity 0.8.28 with Foundry and OpenZeppelin, Circle's USDC, Slither in our working repository's CI.
-- **NEAR:** NEAR Intents through the 1Click API (quote, deposit, status). NEAR AI Cloud: Qwen3.8-27B in a TEE, its signature endpoint and its attestation report. A contract in Rust with near-sdk 5.30 and cargo-near, on NEAR mainnet.
+- **NEAR:** NEAR Intents through the 1Click API (quote, deposit, status). NEAR AI Cloud: Qwen3.8-27B in a TEE, its signature endpoint and its attestation report. A contract in Rust with near-sdk 5.30 and cargo-near, on NEAR mainnet from 13 November to 2 December 2026.
 - **AI tools:** most of the code was written with Claude Code (Anthropic), directed and reviewed by the team, and Claude drafted this README. Claude Haiku 5.5 reads tickets for sellers outside the team.
 
 ## What an order costs, and what comes next
@@ -390,7 +388,7 @@ Measured on the team's own orders above, not projected.
 - The listings on shows abroad are the team's samples.
 - The TEE read runs for the team's accounts. Other sellers' tickets are still read by Claude Haiku, after the same cleaning.
 - NEAR AI's response times vary: 1 to 8 seconds this week, with the odd stall of 20 to 30 seconds. A try is cut at 12 seconds and sent again.
-- The escrow is not on NEAR. Every payment crosses NEAR through NEAR Intents (five NEAR transactions for the order of 12 November) and lands in the escrow on Arbitrum One; our one contract on NEAR, `lummy-receipts.near`, checks ticket receipts and holds no money. The app asks it on every check on /near but does not yet record each listing's receipt in it.
+- The escrow is not on NEAR. Every payment crosses NEAR through NEAR Intents (five NEAR transactions for the order of 12 November) and lands in the escrow on Arbitrum One; our one contract on NEAR, `lummy-receipts.near`, checked ticket receipts, held no money, and was closed on 2 December 2026.
 - USDC that is already on Arbitrum One cannot pay yet. NEAR Intents swaps other assets into it, and the direct path, sending it straight to the order's receiver, is not built.
 - Paying from a connected wallet in one confirmation has carried one real payment: from Base, with the Rabby wallet, on 12 November. Other wallets and the other five chains are untried.
 - We do not verify the Intel TDX quote ourselves. NEAR's Verification Center does, in the reader's browser.
@@ -408,7 +406,7 @@ Measured on the team's own orders above, not projected.
 | [`web/src/app/api`](web/src/app/api) | Server routes: listings, orders, payments, claims, the ticket checks, /near |
 | [`web/scripts`](web/scripts) | The checks above, and the local and fork rehearsals |
 | [`contracts/`](contracts) | Solidity and Foundry: `LummyEscrow`, `LummyLedger`, `LummyIntentReceiver`, tests, deploy scripts |
-| [`contracts/near-receipts`](contracts/near-receipts) | The receipt registry on NEAR, in Rust, with its tests and `record.sh` |
+| [`contracts/near-receipts`](contracts/near-receipts) | The receipt registry on NEAR, in Rust, with its tests and `record.sh`; on mainnet from 13 November to 2 December 2026 |
 | [`supabase/`](supabase) | The Postgres schema, row-level security and its tests, email templates |
 
 </details>

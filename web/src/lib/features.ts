@@ -54,4 +54,14 @@ export const FEATURES = {
    * Turn it on once a production run has uploaded its copy; the privacy page follows it.
    */
   backups: false,
+  /**
+   * The fourth check on /near: a receipt sent to Lummy's contract on NEAR mainnet (lummy-receipts.near,
+   * contracts/near-receipts), which recovers the TEE's signer itself. Live from 13 Nov to 2 Dec 2026.
+   * After the NEAR hackathon the team took its NEAR back: the code was replaced with an empty module and
+   * the account deleted (transaction 9LAAtCi8CBQco4ww7rcMuMdgczhwas8ZYEsNY5evbT7S). Anyone can register
+   * that name now, so nothing may ask it: off, the page does not ask and /api/near/registry answers 410.
+   * The source and its tests stay. Turn it on only after deploying the contract again under a name the
+   * team holds, and pointing lib/near/registry.ts at it.
+   */
+  nearRegistry: false,
 } as const;
