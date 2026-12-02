@@ -28,6 +28,7 @@ import { useAccessGuard } from "@/lib/access";
 import { PageGate } from "@/components/layout/PageGate";
 import { useT, useFormatters } from "@/lib/i18n";
 import { TEST_MODE } from "@/components/layout/TestModeNotice";
+import { FEATURES } from "@/lib/features";
 
 // The wallet panel brings the chain client (viem) with it, which only a USDC show needs: QRIS
 // buyers no longer download it (UX audit, 4 Nov 2026).
@@ -217,7 +218,7 @@ function CheckoutInner() {
                 <Badge.Base className="bg-secondary-cream-soft text-secondary-brown-dark text-xs">{qty === 1 ? t("1 ticket", "1 tiket") : t(`${qty} tickets`, `${qty} tiket`)}</Badge.Base>
                 <span className="text-xs text-neutral-gray">{t("Seller", "Penjual")} {listing.sellerName}</span>
               </div>
-              {listing.teeVerifyUrl && (
+              {FEATURES.showcase && listing.teeVerifyUrl && (
                 <a data-checkout-tee href={listing.teeVerifyUrl} target="_blank" rel="noreferrer" className="mt-2 text-xs text-primary-navy font-medium inline-flex w-fit">
                   {t("Ticket read by AI in NEAR AI's TEE: check the receipt", "Tiket dibaca AI di TEE NEAR AI: cek buktinya")}
                 </a>

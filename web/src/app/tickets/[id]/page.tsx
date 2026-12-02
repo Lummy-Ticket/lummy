@@ -148,7 +148,7 @@ export default function OrderDetailPage() {
   const [ktpOpen, setKtpOpen] = useState(false);
   // Open by itself on a sample order, whose section links the example public records; a click wins.
   const [proofPref, setProofPref] = useState<boolean | null>(null);
-  const showProof = proofPref ?? !account;
+  const showProof = FEATURES.showcase && (proofPref ?? !account);
   // Taking the money back from a postponed show gives the ticket up, so it asks twice.
   const [optingOut, setOptingOut] = useState(false);
 
@@ -600,7 +600,8 @@ export default function OrderDetailPage() {
             </div>
           )}
 
-          {/* On-chain proof, hidden by default: web2 first */}
+          {/* On-chain proof, hidden by default: web2 first. Gone while the showcase is off (FEATURES.showcase). */}
+          {FEATURES.showcase && (
           <button
             onClick={() => setProofPref(!showProof)}
             aria-expanded={showProof}
@@ -609,6 +610,7 @@ export default function OrderDetailPage() {
             <ShieldCheck className="w-3.5 h-3.5" /> {showProof ? t("Hide technical details", "Sembunyikan detail teknis") : t("Verify it yourself on-chain", "Cek sendiri on-chain")}
             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showProof ? "rotate-180" : ""}`} />
           </button>
+          )}
           {showProof && onchain && (
             <div className="mt-3">
               <div className="bg-secondary-blue-extra rounded-2xl p-4">
@@ -696,6 +698,7 @@ export default function OrderDetailPage() {
               {/* The public side of this private page: the same record with no names and no ticket, for
                   anyone the buyer or seller wants to show it to. The link carries the order only as a
                   way back for whoever opened it from here; the copied link does not. */}
+              {FEATURES.showcase && (
               <div data-proof-card className="mt-3 rounded-2xl bg-secondary-blue-extra p-3 flex flex-col gap-2">
                 <div className="flex items-start gap-2">
                   <ShieldCheck className="w-4 h-4 text-primary-navy shrink-0 mt-0.5" />
@@ -721,6 +724,7 @@ export default function OrderDetailPage() {
                   </button>
                 </div>
               </div>
+              )}
             </div>
           ) : (
             <div className="mt-5">

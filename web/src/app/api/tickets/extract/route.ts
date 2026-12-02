@@ -3,6 +3,7 @@
 // suggestion the seller confirms. Nothing is stored. Off unless this server has an AI provider
 // (docs/config/01), so lummy.id answers "not available" until the Claude key is in place there.
 import { nearTeam } from "@/lib/near/team";
+import { FEATURES } from "@/lib/features";
 import { verificationUrl } from "@/lib/tickets/near-ai";
 import { NextResponse } from "next/server";
 import { isEventOver } from "@/lib/mock/seed";
@@ -28,7 +29,7 @@ const fail = (status: number, error: string, code?: string) => NextResponse.json
 /** Whether this server fills the form in from a ticket, and which AI reads it, for the page to name. */
 export async function GET() {
   // The sell page names who reads the ticket, and for a team account that is NEAR AI.
-  const onNear = !!process.env.NEAR_AI_API_KEY && nearTeam(await currentUser().catch(() => null));
+  const onNear = FEATURES.showcase && !!process.env.NEAR_AI_API_KEY && nearTeam(await currentUser().catch(() => null));
   const by = onNear ? "near" : aiProvider();
   return NextResponse.json({ available: !!by, by }, { headers: noStore });
 }
@@ -60,7 +61,7 @@ export async function POST(req: Request) {
   try {
     // Every word of the typed name must be printed on the ticket, or nothing is sent (holder_not_found).
     // A team account reads on NEAR AI, with a receipt it can check (lib/near/team.ts).
-    const onNear = nearTeam(user) && !!process.env.NEAR_AI_API_KEY;
+    const onNear = FEATURES.showcase && nearTeam(user) && !!process.env.NEAR_AI_API_KEY;
     const out = await readTicketFacts(new Uint8Array(await file.arrayBuffer()), { holder: typed, names }, catalogueTiers(events), onNear ? 25_000 : undefined, onNear ? "near" : undefined);
     if (!out.ok) return NextResponse.json({ outcome: out.reason }, { headers: noStore });
     // The show is read on its own, so a category the catalogue lacks still finds it; none is an answer too.

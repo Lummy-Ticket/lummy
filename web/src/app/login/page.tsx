@@ -16,6 +16,7 @@ import { isDemoEmail } from "@/lib/supabase/demo";
 import { supabasePublicEnv } from "@/lib/supabase/env";
 import { safePath } from "@/lib/public-origin";
 import { useCatalogue } from "@/lib/catalogue";
+import { FEATURES } from "@/lib/features";
 
 const ROLES: { role: Role; en: string; id: string; home: string }[] = [
   { role: "BUYER", en: "Buyer", id: "Pembeli", home: "/" },
@@ -139,7 +140,9 @@ function LoginInner() {
         <Image src="/assets/brand/maskot-halo-tanpa-bayangan.svg" alt="" width={240} height={205} className="w-[120px] h-auto mx-auto mb-3" priority />
         <h1 className="text-2xl font-bold text-neutral-black text-center">{t("Sign in to Lummy", "Masuk ke Lummy")}</h1>
         <p className="text-neutral-gray text-sm text-center mt-1">
-          {t("Just an email. No wallet needed for shows in Indonesia.", "Cukup email. Tanpa wallet untuk acara di Indonesia.")}
+          {FEATURES.showcase
+            ? t("Just an email. No wallet needed for shows in Indonesia.", "Cukup email. Tanpa wallet untuk acara di Indonesia.")
+            : t("Just your email: we send you a link to sign in.", "Cukup email: kami kirim link untuk masuk.")}
         </p>
 
         {usdcNext && (

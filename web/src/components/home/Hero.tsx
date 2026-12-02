@@ -10,6 +10,7 @@ import { Notch } from "@/components/ui/notch";
 import { CAP_PCT, useUser } from "@/lib/mock";
 import { useHydrated } from "@/lib/access";
 import { TEST_MODE } from "@/components/layout/TestModeNotice";
+import { FEATURES } from "@/lib/features";
 
 // Background of the hero section. The notches reuse it so they read as bites taken out
 // of the ticket rather than circles drawn on top of it.
@@ -70,7 +71,7 @@ export function Hero({ quickCats }: { quickCats: string[] }) {
                   Indonesian meets it beside the shows abroad on this page instead: wallet, signatures
                   and gas in the first screen read as crypto to a fan paying in rupiah (decision 2,
                   UX review 5 Nov 2026). */}
-              {lang === "en" && (
+              {FEATURES.showcase && lang === "en" && (
                 <p data-hero-usdc className="lm-in -mt-3 flex items-start gap-2 text-sm text-neutral-gray max-w-md" style={{ "--d": "300ms" } as React.CSSProperties}>
                   <Wallet aria-hidden className="w-4 h-4 text-primary-navy shrink-0 mt-0.5" />
                   {t(
@@ -82,7 +83,7 @@ export function Hero({ quickCats }: { quickCats: string[] }) {
               {/* The door to what was built at NEAR HACKATHON (11 Nov 2026): the video and the X post end
                   on lummy.id, and from this page the NEAR features were out of reach, since they are
                   closed to everyone but the team. English only, as the line above, and for the same reason. */}
-              {lang === "en" && (
+              {FEATURES.showcase && lang === "en" && (
                 <Link href="/near" data-hero-near className="lm-in -mt-3 group inline-flex flex-wrap items-center gap-x-1.5 text-sm text-neutral-gray hover:text-primary-navy transition w-fit" style={{ "--d": "320ms" } as React.CSSProperties}>
                   {t("Built at NEAR HACKATHON:", "Dibuat di NEAR HACKATHON:")}
                   <span className="font-semibold text-primary-navy inline-flex items-center gap-1">

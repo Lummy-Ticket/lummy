@@ -7,6 +7,7 @@ import { Mail, ShieldCheck } from "lucide-react";
 import { CONTACT_EMAIL } from "@/components/legal/LegalPage";
 import { TEST_MODE, feedbackHref } from "./TestModeNotice";
 import { useT } from "@/lib/i18n";
+import { FEATURES } from "@/lib/features";
 
 // Only pages that exist. A footer full of "#" links reads as a template.
 const cols: { en: string; id: string; links: { en: string; id: string; href: string }[] }[] = [
@@ -31,8 +32,13 @@ const cols: { en: string; id: string; links: { en: string; id: string; href: str
       { en: "How it works", id: "Cara kerja", href: "/how-it-works" },
       { en: "When something goes wrong", id: "Kalau ada masalah", href: "/how-it-works#coverage" },
       { en: "About", id: "Tentang", href: "/about" },
-      { en: "NEAR HACKATHON entry", id: "Karya NEAR HACKATHON", href: "/near" },
-      { en: "Public proof", id: "Bukti publik", href: "/proof" },
+      // Both still open by URL; linked only while the hackathon showcase is on (FEATURES.showcase).
+      ...(FEATURES.showcase
+        ? [
+            { en: "NEAR HACKATHON entry", id: "Karya NEAR HACKATHON", href: "/near" },
+            { en: "Public proof", id: "Bukti publik", href: "/proof" },
+          ]
+        : []),
       { en: "Privacy", id: "Privasi", href: "/privacy" },
       { en: "Terms", id: "Syarat dan ketentuan", href: "/terms" },
     ],
@@ -52,10 +58,10 @@ export function Footer() {
         <div className="col-span-2 md:col-span-1 flex flex-col gap-3">
           <Logo />
           <p className="text-neutral-gray text-sm max-w-xs">
-            {t("Resale tickets, with the money held in escrow until the show is over.", "Tiket resale, dengan dana ditahan escrow sampai acara selesai.")}
+            {t("Resale tickets, with your money held until the show is over.", "Tiket resale, uangmu ditahan sampai acara selesai.")}
           </p>
           <span className="mt-1 inline-flex items-center gap-2 text-sm text-primary-navy font-medium">
-            <ShieldCheck className="w-4 h-4" /> {t("Escrow rules in code, claims decided by a person.", "Aturan escrow di kode, klaim diputus manusia.")}
+            <ShieldCheck className="w-4 h-4" /> {t("Every ticket checked first, every claim decided by a person.", "Tiap tiket dicek dulu, tiap klaim diputus manusia.")}
           </span>
           {/* The one address people write to: the team inbox, the same one the policy pages name. */}
           <a data-contact href={`mailto:${CONTACT_EMAIL}`} className="inline-flex items-center gap-2 text-sm text-neutral-gray hover:text-primary-navy transition w-fit">

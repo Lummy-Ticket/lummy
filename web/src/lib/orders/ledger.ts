@@ -23,6 +23,7 @@ import {
 } from "@/lib/chain/ledger";
 import { chainError, ledgerAccount, serial } from "@/lib/chain/server";
 import type { Database } from "@/lib/supabase/types";
+import { FEATURES } from "@/lib/features";
 
 if (typeof window !== "undefined") throw new Error("lib/orders/ledger hanya boleh dipakai di server");
 
@@ -81,6 +82,8 @@ function wanted(row: Row) {
 const closed = (rec: LedgerRecord) => !rec.disputed && rec.now > rec.deadline;
 
 export async function syncLedger(admin: Admin, orderId: string): Promise<LedgerSync> {
+  // Off (FEATURES.ledger): nothing is sent and the order is not marked, so turning it on catches up.
+  if (!FEATURES.ledger) return { ok: true, status: "Skipped", txs: [] };
   const { data, error } = await admin.from("orders").select(SELECT).eq("id", orderId).maybeSingle();
   if (error) return { ok: false, error: error.message, permanent: false };
   const row = data as unknown as Row | null;
@@ -235,7 +238,7 @@ export type LedgerSweep = { due: number; synced: number; left: number; failed: n
  */
 export async function syncLedgerDue(admin: Admin, budgetMs: number, batch = 25): Promise<LedgerSweep> {
   const report: LedgerSweep = { due: 0, synced: 0, left: 0, failed: 0, stuck: 0 };
-  if (!ledgerTarget()) return report;
+  if (!FEATURES.ledger || !ledgerTarget()) return report;
   const started = Date.now();
   const { data, error } = await admin
     .from("orders")

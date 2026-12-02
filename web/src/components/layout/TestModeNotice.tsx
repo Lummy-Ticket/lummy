@@ -40,7 +40,7 @@ export function TestModeNotice() {
   // A team account pays real USDC on shows abroad (lib/near/team), so "no real money moves" is wrong for
   // it (T4, 10 Nov 2026). Asked only for a signed-in account; everyone else keeps the test-mode line.
   const account = useUser((s) => !!s.user?.account);
-  const team = useNearOptions(account && !near)?.team === true;
+  const team = useNearOptions(FEATURES.showcase && account && !near)?.team === true;
   if (!TEST_MODE) return null;
   return (
     <div data-test-mode className="fixed z-50 top-0 inset-x-0 h-6 bg-primary-navy-dark text-white text-[11px] font-medium flex items-center justify-center gap-3 px-4">
@@ -79,11 +79,13 @@ export function TestModeNotice() {
                 "Beta: everyone else pays in test mode. The real payments on this page are the Lummy team's own, on Arbitrum One.",
                 "Beta: selain tim, semua pembayaran masih uji. Pembayaran sungguhan di halaman ini milik tim Lummy sendiri, di Arbitrum One."
               )
-            : (
+            : FEATURES.showcase ? (
               <>
                 {t("Beta: QRIS in test mode and USDC on testnet for the public. The team's real USDC: ", "Beta: QRIS mode uji dan USDC di testnet untuk umum. USDC asli tim: ")}
                 <Link href="/near" className="underline underline-offset-2">/near</Link>
               </>
+            ) : (
+              t("Beta: payments run in test mode, so no real money moves.", "Beta: pembayaran masih mode uji, belum ada uang sungguhan.")
             )}
         </span>
       </span>

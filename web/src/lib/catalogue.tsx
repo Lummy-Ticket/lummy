@@ -7,6 +7,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { SEARCH_KEYWORDS, SEED_LISTINGS, getEventById, getEvents, getListingsByEvent, isEventOver } from "@/lib/mock/seed";
 import type { EventItem, Listing } from "@/lib/mock/types";
 import { useActiveLang } from "@/lib/i18n";
+import { FEATURES } from "@/lib/features";
 
 // The words a category answers to in either language, so "konser" finds the concerts.
 const CATEGORY_WORDS: Record<string, string> = {
@@ -86,10 +87,16 @@ export type Catalogue = {
   listingById: (id: string) => Listing | undefined;
 };
 
+/**
+ * Listed: a show in Indonesia, or a show abroad (paid in USDC) while the hackathon showcase is on
+ * (FEATURES.showcase). A show left out still resolves by id, so its page and old orders open.
+ */
+const listed = (e: EventItem) => FEATURES.showcase || e.currency !== "USDC";
+
 function fromSeed(): Catalogue {
   return {
     source: "sample",
-    events: getEvents(),
+    events: getEvents().filter(listed),
     eventById: (id) => getEventById(id),
     listingsByEvent: (eventId) => getListingsByEvent(eventId),
     listingById: (id) => SEED_LISTINGS.find((l) => l.id === id),
@@ -99,7 +106,7 @@ function fromSeed(): Catalogue {
 function fromData(data: { events: EventItem[]; listings: Listing[] }): Catalogue {
   return {
     source: "database",
-    events: data.events.filter((e) => !isEventOver(e)),
+    events: data.events.filter((e) => !isEventOver(e) && listed(e)),
     eventById: (id) => data.events.find((e) => e.id === id),
     listingsByEvent: (eventId) => data.listings.filter((l) => l.eventId === eventId),
     listingById: (id) => data.listings.find((l) => l.id === id),

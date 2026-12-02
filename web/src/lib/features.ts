@@ -64,4 +64,21 @@ export const FEATURES = {
    * team holds, and pointing lib/near/registry.ts at it.
    */
   nearRegistry: false,
+  /**
+   * What the hackathons showed, in front of the public: the NEAR HACKATHON page (/near) and its links,
+   * the "read in NEAR AI's TEE" receipt links, the shows abroad paid in USDC, the public proof
+   * (/proof) and the on-chain details of an order. Turned off on 2 Dec 2026, after both hackathons, so
+   * the site a fan, an organiser or Xendit's reviewer meets is the rupiah product only. Off, nothing
+   * links there and the shows abroad leave the catalogue, but every URL still opens (noindexed), so the
+   * public mirror's links and the judges' record keep working. The code stays.
+   */
+  showcase: false,
+  /**
+   * The public ledger for QRIS orders: each step of an order recorded in LummyLedger on Arbitrum
+   * (lib/orders/ledger.ts). Off since 2 Dec 2026, for launch: a testnet record means nothing to a fan
+   * paying in rupiah, it spends the operator's gas, and the trust that counts is the money held until
+   * the show plus the ticket check. Off, nothing is sent and no order is marked, so turning it back on
+   * catches up from the database.
+   */
+  ledger: false,
 } as const;

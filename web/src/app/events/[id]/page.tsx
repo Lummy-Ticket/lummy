@@ -70,7 +70,7 @@ function ListingRow({ event, listing, qty, cheapest, index, sampleTag, mine }: {
           </span>
         )}
         {/* NEAR HACKATHON: the ticket was read by a model in NEAR AI's TEE, and anyone can check the signed receipt. */}
-        {listing.teeVerifyUrl && (
+        {FEATURES.showcase && listing.teeVerifyUrl && (
           <a data-listing-tee href={listing.teeVerifyUrl} target="_blank" rel="noreferrer" className="text-xs text-primary-navy font-medium inline-flex items-center gap-1 w-fit">
             <Cpu className="w-3 h-3" /> {t("Read by AI in NEAR AI's TEE: check the receipt", "Dibaca AI di TEE NEAR AI: cek buktinya")}
           </a>

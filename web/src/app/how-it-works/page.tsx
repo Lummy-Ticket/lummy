@@ -187,12 +187,12 @@ export default function HowItWorks() {
       title: t("Pay with QRIS", "Bayar pakai QRIS"),
       body: t(
         FEATURES.eStamp
-          ? "Pay in rupiah from any banking or e-wallet app. Xendit, our payment provider, holds the ticket price (in test mode for now) until the show, so the seller is not paid yet. The service fee and the e-stamp are shown before you pay. A show abroad is paid in USDC instead (below)."
-          : "Pay in rupiah from any banking or e-wallet app. Xendit, our payment provider, holds the ticket price (in test mode for now) until the show, so the seller is not paid yet. The service fee is shown before you pay. A show abroad is paid in USDC instead (below).",
+          ? "Pay in rupiah from any banking or e-wallet app. Xendit, our payment provider, holds the ticket price (in test mode for now) until the show, so the seller is not paid yet. The service fee and the e-stamp are shown before you pay."
+          : "Pay in rupiah from any banking or e-wallet app. Xendit, our payment provider, holds the ticket price (in test mode for now) until the show, so the seller is not paid yet. The service fee is shown before you pay.",
         FEATURES.eStamp
-          ? "Bayar dalam rupiah dari aplikasi bank atau e-wallet apa pun. Xendit, penyedia pembayaran kami, menahan harga tiketnya (untuk sekarang di mode uji) sampai acara, jadi penjual belum dibayar. Biaya layanan dan e-meterai tampil sebelum kamu bayar. Acara di luar negeri dibayar dengan USDC (di bawah)."
-          : "Bayar dalam rupiah dari aplikasi bank atau e-wallet apa pun. Xendit, penyedia pembayaran kami, menahan harga tiketnya (untuk sekarang di mode uji) sampai acara, jadi penjual belum dibayar. Biaya layanan tampil sebelum kamu bayar. Acara di luar negeri dibayar dengan USDC (di bawah)."
-      ),
+          ? "Bayar dalam rupiah dari aplikasi bank atau e-wallet apa pun. Xendit, penyedia pembayaran kami, menahan harga tiketnya (untuk sekarang di mode uji) sampai acara, jadi penjual belum dibayar. Biaya layanan dan e-meterai tampil sebelum kamu bayar."
+          : "Bayar dalam rupiah dari aplikasi bank atau e-wallet apa pun. Xendit, penyedia pembayaran kami, menahan harga tiketnya (untuk sekarang di mode uji) sampai acara, jadi penjual belum dibayar. Biaya layanan tampil sebelum kamu bayar."
+      ) + (FEATURES.showcase ? t(" A show abroad is paid in USDC instead (below).", " Acara di luar negeri dibayar dengan USDC (di bawah).") : ""),
       state: t("Held in escrow", "Ditahan escrow"),
       tone: "held",
     },
@@ -480,10 +480,13 @@ export default function HowItWorks() {
     {
       Icon: ScanLine,
       title: t("Every ticket is read", "Tiap tiket dibaca"),
-      body: t(
-        "The server reads each barcode and checks how the PDF was made and changed. A suspicious file goes to a person; the machine never decides alone. With a real PDF, an AI model reads its text after names and numbers are taken out, and fills in the show and tier for you to check: Claude (Anthropic's AI), or a model inside NEAR AI's Trusted Execution Environment, where the read leaves a signed receipt anyone can check.",
-        "Server membaca tiap barcode dan memeriksa cara PDF dibuat dan diubah. File yang mencurigakan dikirim ke manusia, mesin tidak memutus sendiri. Untuk PDF asli, model AI membaca teksnya setelah nama dan nomor dibuang, lalu mengisi acara dan kategorinya untuk kamu cek: Claude (AI dari Anthropic), atau model di dalam Trusted Execution Environment NEAR AI, yang pembacaannya meninggalkan bukti bertanda tangan yang bisa dicek siapa pun."
-      ),
+      // NEAR AI reads only for the team, and only while the hackathon showcase is on (FEATURES.showcase).
+      body: FEATURES.showcase
+        ? t(
+            "The server reads each barcode and checks how the PDF was made and changed. A suspicious file goes to a person; the machine never decides alone. With a real PDF, an AI model reads its text after names and numbers are taken out, and fills in the show and tier for you to check: Claude (Anthropic's AI), or a model inside NEAR AI's Trusted Execution Environment, where the read leaves a signed receipt anyone can check.",
+            "Server membaca tiap barcode dan memeriksa cara PDF dibuat dan diubah. File yang mencurigakan dikirim ke manusia, mesin tidak memutus sendiri. Untuk PDF asli, model AI membaca teksnya setelah nama dan nomor dibuang, lalu mengisi acara dan kategorinya untuk kamu cek: Claude (AI dari Anthropic), atau model di dalam Trusted Execution Environment NEAR AI, yang pembacaannya meninggalkan bukti bertanda tangan yang bisa dicek siapa pun."
+          )
+        : t("The server reads each barcode and checks how the PDF was made and changed. A suspicious file goes to a person; the machine never decides alone. With a real PDF, an AI model reads its text after names and numbers are taken out, and fills in the show and tier for you to check: Claude (Anthropic's AI).", "Server membaca tiap barcode dan memeriksa cara PDF dibuat dan diubah. File yang mencurigakan dikirim ke manusia, mesin tidak memutus sendiri. Untuk PDF asli, model AI membaca teksnya setelah nama dan nomor dibuang, lalu mengisi acara dan kategorinya untuk kamu cek: Claude (AI dari Anthropic)."),
     },
     {
       Icon: Lock,
@@ -501,14 +504,19 @@ export default function HowItWorks() {
         "Tidak ada listing yang boleh lebih dari satu setengah kali harga asli, atau kurang dari separuhnya."
       ),
     },
-    {
-      Icon: Eye,
-      title: t("Open to checking", "Bisa dicek"),
-      body: t(
-        "Whether money is held, released or refunded is recorded publicly on Arbitrum. You can check it yourself.",
-        "Status dana (ditahan, cair, dikembalikan) tercatat publik di Arbitrum. Kamu bisa cek sendiri."
-      ),
-    },
+    // Only while the public ledger runs (FEATURES.ledger): with it off, nothing new is recorded there.
+    ...(FEATURES.ledger
+      ? [
+          {
+            Icon: Eye,
+            title: t("Open to checking", "Bisa dicek"),
+            body: t(
+              "Whether money is held, released or refunded is recorded publicly on Arbitrum. You can check it yourself.",
+              "Status dana (ditahan, cair, dikembalikan) tercatat publik di Arbitrum. Kamu bisa cek sendiri."
+            ),
+          },
+        ]
+      : []),
   ];
 
   const buyAside = (i: number) => (
@@ -609,6 +617,8 @@ export default function HowItWorks() {
             {/* Mobile has no side card, so the costs get their own block */}
             <section className="lg:hidden max-w-6xl mx-auto px-5 mt-12">{buyAside(1)}</section>
 
+            {/* QRIS and USDC side by side: with the shows abroad off (FEATURES.showcase), QRIS is the only way. */}
+            {FEATURES.showcase && (
             <section data-pay-rails className="max-w-6xl mx-auto px-5 lg:px-10 mt-20 lg:mt-6">
               <div data-reveal className="max-w-2xl">
                 <h2 className="font-bold text-2xl md:text-3xl text-neutral-black">{t("Two ways to pay", "Dua cara bayar")}</h2>
@@ -632,6 +642,7 @@ export default function HowItWorks() {
                 </Link>
               </p>
             </section>
+            )}
 
             <section id="coverage" className="max-w-6xl mx-auto px-5 lg:px-10 mt-20 scroll-mt-40">
               <div className="grid lg:grid-cols-[320px_minmax(0,1fr)] gap-8 lg:gap-16">
@@ -688,7 +699,7 @@ export default function HowItWorks() {
           ))}
         </div>
         {/* "Open to checking" holds only if the reader can get there in one tap. */}
-        {(ESCROW || LEDGER) && (
+        {FEATURES.showcase && (ESCROW || LEDGER) && (
           <p data-audit-links className="mt-5 text-sm text-neutral-gray flex flex-wrap gap-x-5 gap-y-2">
             <span>{t("Check it yourself on Arbiscan:", "Cek sendiri di Arbiscan:")}</span>
             {ESCROW && (

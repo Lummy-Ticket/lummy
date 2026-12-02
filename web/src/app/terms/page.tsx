@@ -17,8 +17,8 @@ const sections: LegalSection[] = [
     body: [
       CONTROLLER,
       {
-        en: "Lummy stands between buyer and seller. The money is held until the show is over, by our licensed payment provider for QRIS or by the escrow contract for USDC, and released as these terms say. The ticket is sold by the seller, not by Lummy, and Lummy is not the organiser.",
-        id: "Lummy berdiri di antara pembeli dan penjual. Uangnya ditahan sampai acara selesai, oleh penyedia pembayaran berlisensi kami untuk QRIS atau oleh kontrak escrow untuk USDC, lalu dicairkan sesuai ketentuan ini. Tiketnya dijual penjual, bukan Lummy, dan Lummy bukan penyelenggara acara.",
+        en: "Lummy stands between buyer and seller. The money is held until the show is over, by our licensed payment provider for QRIS" + (FEATURES.showcase ? " or by the escrow contract for USDC" : "") + ", and released as these terms say. The ticket is sold by the seller, not by Lummy, and Lummy is not the organiser.",
+        id: "Lummy berdiri di antara pembeli dan penjual. Uangnya ditahan sampai acara selesai, oleh penyedia pembayaran berlisensi kami untuk QRIS" + (FEATURES.showcase ? " atau oleh kontrak escrow untuk USDC" : "") + ", lalu dicairkan sesuai ketentuan ini. Tiketnya dijual penjual, bukan Lummy, dan Lummy bukan penyelenggara acara.",
       },
     ],
   },
@@ -35,8 +35,12 @@ const sections: LegalSection[] = [
     title: { en: "This is a beta", id: "Ini masih beta" },
     body: [
       {
-        en: "Payments are simulated: QRIS in Xendit's test mode, or test USDC on the Arbitrum Sepolia test network, neither of which has money value. Nothing you do here moves real money, and penalties below are shown as they would apply, not charged.",
-        id: "Pembayaran masih simulasi: QRIS di mode uji Xendit, atau USDC uji di jaringan uji Arbitrum Sepolia, yang dua-duanya tidak bernilai uang. Tidak ada yang kamu lakukan di sini yang memindahkan uang sungguhan, dan penalti di bawah ditampilkan sebagaimana nanti berlaku, tidak ditagihkan.",
+        en: FEATURES.showcase
+          ? "Payments are simulated: QRIS in Xendit's test mode, or test USDC on the Arbitrum Sepolia test network, neither of which has money value. Nothing you do here moves real money, and penalties below are shown as they would apply, not charged."
+          : "Payments are simulated: QRIS in Xendit's test mode, which has no money value. Nothing you do here moves real money, and penalties below are shown as they would apply, not charged.",
+        id: FEATURES.showcase
+          ? "Pembayaran masih simulasi: QRIS di mode uji Xendit, atau USDC uji di jaringan uji Arbitrum Sepolia, yang dua-duanya tidak bernilai uang. Tidak ada yang kamu lakukan di sini yang memindahkan uang sungguhan, dan penalti di bawah ditampilkan sebagaimana nanti berlaku, tidak ditagihkan."
+          : "Pembayaran masih simulasi: QRIS di mode uji Xendit, yang tidak bernilai uang. Tidak ada yang kamu lakukan di sini yang memindahkan uang sungguhan, dan penalti di bawah ditampilkan sebagaimana nanti berlaku, tidak ditagihkan.",
       },
     ],
   },
@@ -57,7 +61,8 @@ const sections: LegalSection[] = [
         ? { en: "You pay the ticket price plus a service fee (5%, at least Rp25,000) and the e-stamp duty, all shown before you pay. The ticket price is held in escrow; the fee is not.", id: "Kamu membayar harga tiket ditambah biaya layanan (5%, minimal Rp25.000) dan bea e-meterai, semuanya terlihat sebelum bayar. Harga tiket ditahan di escrow; biaya layanan tidak." }
         : { en: "You pay the ticket price plus a service fee (5%, at least Rp25,000), both shown before you pay. The ticket price is held in escrow; the fee is not.", id: "Kamu membayar harga tiket ditambah biaya layanan (5%, minimal Rp25.000), keduanya terlihat sebelum bayar. Harga tiket ditahan di escrow; biaya layanan tidak." },
       // lib/orders/create (priceOf) and lib/payments/usdc: no fee in USDC while it runs on testnet.
-      { en: "A show abroad is paid differently: in test USDC from your own wallet on the Arbitrum Sepolia test network, with no service fee while it runs there. You sign the payment in your wallet; Lummy sends the transaction and pays its network fee. A refund goes back to the wallet that paid.", id: "Acara luar negeri dibayar dengan cara lain: dengan USDC uji dari wallet-mu sendiri di jaringan uji Arbitrum Sepolia, tanpa biaya layanan selama masih berjalan di sana. Kamu menandatangani pembayarannya di wallet-mu; Lummy yang mengirim transaksinya dan membayar biaya jaringannya. Refund kembali ke wallet yang membayar." },
+      // Shows abroad are listed only while the hackathon showcase is on (FEATURES.showcase).
+      ...(FEATURES.showcase ? [{ en: "A show abroad is paid differently: in test USDC from your own wallet on the Arbitrum Sepolia test network, with no service fee while it runs there. You sign the payment in your wallet; Lummy sends the transaction and pays its network fee. A refund goes back to the wallet that paid.", id: "Acara luar negeri dibayar dengan cara lain: dengan USDC uji dari wallet-mu sendiri di jaringan uji Arbitrum Sepolia, tanpa biaya layanan selama masih berjalan di sana. Kamu menandatangani pembayarannya di wallet-mu; Lummy yang mengirim transaksinya dan membayar biaya jaringannya. Refund kembali ke wallet yang membayar." }] : []),
       ...(FEATURES.eStamp
         ? []
         : [{ en: "Where the venue checks names, Lummy gives you a draft letter of authorisation with the order's details. The seller signs it on a Rp10,000 stamp and gives it to you with a copy of their ID card. Lummy does not sign it, add an e-stamp or store ID cards yet.", id: "Kalau venue mengecek nama, Lummy memberimu draf surat kuasa berisi data pesanan. Penjual menandatanganinya di atas meterai Rp10.000 dan menyerahkannya kepadamu bersama fotokopi KTP-nya. Lummy belum menandatanganinya, membubuhkan e-meterai, atau menyimpan KTP." }]),
