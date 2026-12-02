@@ -35,6 +35,9 @@ function LoginInner() {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  // The code from the email (FEATURES.signInCode), for a link that opened in another browser.
+  const [code, setCode] = useState("");
+  const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(
     params.get("error") === "link"
       ? t(
@@ -122,6 +125,31 @@ function LoginInner() {
     else setSentTo(address);
   };
 
+  // Signs this browser in with the code from the email. A full page load afterwards, so the server and
+  // every part of the page read the new session the way they do after the link.
+  const verifyCode = async () => {
+    const token = code.replace(/\D/g, "");
+    if (!sentTo) return;
+    if (token.length < 6) {
+      setError(t("Type the code from the email.", "Ketik kode dari email."));
+      return;
+    }
+    setError(null);
+    setVerifying(true);
+    const sb = await supabaseBrowser();
+    const result = sb && (await sb.auth.verifyOtp({ email: sentTo, token, type: "email" }));
+    if (!result || result.error) {
+      setVerifying(false);
+      setError(
+        result?.error && (result.error.status === 429 || /rate limit/i.test(result.error.message))
+          ? t("Too many tries just now. Wait a few minutes, then try again.", "Terlalu banyak percobaan barusan. Tunggu beberapa menit, lalu coba lagi.")
+          : t("That code did not work. Check it, or ask for a new email.", "Kode itu tidak cocok. Cek lagi, atau minta email baru.")
+      );
+      return;
+    }
+    window.location.assign(safePath(params.get("next")));
+  };
+
   const sampleSignIn = () => {
     login(role);
     toast.success(t("Signed in with a demo account", "Masuk dengan akun demo"));
@@ -174,7 +202,30 @@ function LoginInner() {
                   `Link masuk sudah dikirim ke ${sentTo}. Bisa dibuka di perangkat mana pun; link hanya berlaku sekali dan kedaluwarsa dalam satu jam. Belum masuk dalam semenit? Cek folder spam.`
                 )}
               </p>
-              <button onClick={() => { setSentTo(null); setEmail(""); }} className="mt-3 text-sm text-primary-navy font-medium cursor-pointer">
+              {FEATURES.signInCode && (
+                <form data-login-code className="mt-4 flex flex-col gap-2 text-left" noValidate onSubmit={(e) => { e.preventDefault(); void verifyCode(); }}>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-xs text-neutral-gray">
+                      {t("The link opened in another app? Type the code from the same email:", "Link-nya terbuka di aplikasi lain? Ketik kode dari email yang sama:")}
+                    </span>
+                    <input
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={10}
+                      placeholder="123456"
+                      aria-label={t("Code from the email", "Kode dari email")}
+                      className="rounded-xl border border-lummy-500 bg-neutral-white px-4 py-3 text-center text-lg tracking-[0.3em] text-neutral-black outline-none"
+                    />
+                  </label>
+                  <Button.Primary type="submit" wrapperClass="w-full" className="w-full flex items-center justify-center gap-2" disabled={verifying}>
+                    {verifying && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {t("Sign in with the code", "Masuk dengan kode")}
+                  </Button.Primary>
+                </form>
+              )}
+              <button onClick={() => { setSentTo(null); setEmail(""); setCode(""); }} className="mt-3 text-sm text-primary-navy font-medium cursor-pointer">
                 {t("Use a different email", "Pakai email lain")}
               </button>
             </div>

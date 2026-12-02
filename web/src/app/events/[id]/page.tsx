@@ -222,13 +222,13 @@ export default function EventDetailPage() {
         <div>
           {/* 16:9 photo; the category rides on the image so it never crowds the title. Top right, as
               on the cards. */}
-          <div className="relative w-full aspect-video rounded-3xl overflow-hidden border border-lummy-500">
+          <div className="relative w-full aspect-[5/2] sm:aspect-video rounded-3xl overflow-hidden border border-lummy-500">
             <Image src={text.image(event)} alt={text.title(event)} fill sizes="(min-width: 1024px) 60vw, 100vw" className="lm-settle object-cover" priority />
             <span className="absolute top-3 right-3 bg-neutral-white/95 backdrop-blur-sm text-lummy-500 text-xs font-semibold rounded-full px-3 py-1 shadow-sm">{categoryLabel(event.category)}</span>
           </div>
           {/* A licensed photo names its author and licence, as the licence asks. */}
           {event.imageCredit && <p data-image-credit className="mt-1.5 text-[11px] text-neutral-gray">{text.credit(event.imageCredit)}</p>}
-          <h1 className="lm-in text-3xl md:text-4xl font-bold text-neutral-black mt-6 tracking-tight" style={{ "--d": "120ms" } as React.CSSProperties}>{text.title(event)}</h1>
+          <h1 className="lm-in text-2xl sm:text-3xl md:text-4xl font-bold text-neutral-black mt-4 sm:mt-6 tracking-tight" style={{ "--d": "120ms" } as React.CSSProperties}>{text.title(event)}</h1>
           <div className="lm-in flex flex-wrap gap-x-6 gap-y-2 mt-4 text-neutral-gray" style={{ "--d": "180ms" } as React.CSSProperties}>
             <span className="flex items-center gap-2"><Calendar className="w-4 h-4 text-primary-navy" /> {formatEventDate(event.dateISO)}</span>
             <span className="flex items-center gap-2"><MapPin className="w-4 h-4 text-primary-navy" /> {event.venue}, {event.city}</span>
@@ -250,8 +250,8 @@ export default function EventDetailPage() {
                     "Beta: pembayarannya simulasi, jadi belum ada uang sungguhan yang ditarik. Listing bertanda \"contoh\" adalah contoh dari Lummy; sisanya tiket milik peserta beta, dan pembeli mendapat file pengganti, bukan tiketnya."
                   )
                 : t(
-                    "Test mode: the listings on this page are samples for the Lummy demo, not real tickets for sale, and no real money is taken yet.",
-                    "Mode uji: listing di halaman ini contoh untuk demo Lummy, bukan tiket sungguhan yang dijual, dan belum ada uang sungguhan yang ditarik."
+                    "Test mode: these listings are samples, not real tickets, and no real money is taken.",
+                    "Mode uji: listing di sini contoh, bukan tiket sungguhan, dan belum ada uang sungguhan yang ditarik."
                   )}
             </p>
           )}
@@ -305,7 +305,7 @@ export default function EventDetailPage() {
           {/* Ticket count, Viagogo style: filters to sets that can satisfy it. Up to 8, the most one
               listing holds (api/listings): a set that cannot be split shows only at its own count, so
               a 7 or 8 behind a "6+" was never seen, and "6+" bought exactly 6. */}
-          <div className="mt-10 mb-5 flex items-center gap-3 flex-wrap">
+          <div className="mt-6 sm:mt-10 mb-5 flex items-center gap-3 flex-wrap">
             <span className="text-sm text-neutral-gray">{t("How many tickets?", "Mau berapa tiket?")}</span>
             <div className="flex items-center gap-0.5 sm:gap-1 bg-secondary-gray-soft rounded-full p-1" role="group" aria-label={t("Number of tickets", "Jumlah tiket")}>
               {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (

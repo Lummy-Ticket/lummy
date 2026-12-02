@@ -427,9 +427,12 @@ export default function OrderDetailPage() {
         </div>
       </div>
 
+      {/* On a phone the buyer came for the ticket: the entry pass and the ticket file come first, then
+          where the money is, then the rules (UX review, 2 Dec 2026). The right column dissolves into
+          this grid below lg, so each card takes its own place in one column. */}
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-6 min-w-0">
-        {/* Escrow */}
-        <div className="bg-neutral-white rounded-3xl border border-lummy-500 p-6 min-w-0">
+        {/* Where the money is */}
+        <div className="order-3 lg:order-none bg-neutral-white rounded-3xl border border-lummy-500 p-6 min-w-0">
           <div className="flex items-center justify-between gap-3 mb-4">
             <span className="font-semibold text-neutral-black flex items-center gap-2">
               <Lock className="w-5 h-5 text-lummy-500" /> {t("Your money", "Uangmu")}
@@ -857,13 +860,13 @@ export default function OrderDetailPage() {
         </div>
 
         {/* Documents */}
-        <div className="flex flex-col gap-4 min-w-0">
+        <div className="contents lg:flex lg:flex-col lg:gap-4 min-w-0">
           {/* The buyer's way in at the door (docs/09 §8), while the order holds its seats and the show is still on. */}
           {account && order.buyerId === user?.id && !endedAt && (order.escrowStatus === "LOCKED" || order.escrowStatus === "DISPUTED") && (
-            <EntryPass orderId={order.id} onChange={refreshOrder} />
+            <div className="order-1 lg:order-none min-w-0"><EntryPass orderId={order.id} onChange={refreshOrder} /></div>
           )}
-          <div className="bg-neutral-white rounded-3xl border border-neutral-light-gray-1 p-5">
-            <h2 className="font-semibold text-lg text-neutral-black mb-3">{t("Handover documents", "Dokumen serah-terima")}</h2>
+          <div className="order-2 lg:order-none bg-neutral-white rounded-3xl border border-neutral-light-gray-1 p-5 min-w-0">
+            <h2 className="font-semibold text-lg text-neutral-black mb-3">{t("Your ticket", "Tiketmu")}</h2>
             {/* The ticket itself, the PDF the seller uploaded. Opening it is logged by the server. */}
             {account && order.ticketFile && (
               order.escrowStatus === "REFUNDED" || ticketGone ? (
@@ -936,8 +939,9 @@ export default function OrderDetailPage() {
                 </div>
               </div>
             )}
-            {/* An Indonesian letter has no place at a show abroad, nor on an order that was refunded. */}
-            {order.currency !== "USDC" && order.escrowStatus !== "REFUNDED" && (
+            {/* An Indonesian letter has no place at a show abroad, nor on an order that was refunded, nor
+                at a show whose tickets pass freely (transfer policy "open"), where it only worried buyers. */}
+            {order.currency !== "USDC" && order.escrowStatus !== "REFUNDED" && listedEvent?.transferPolicy !== "open" && (
               <button onClick={() => { setShowKuasa(true); openDoc("letter"); }} className="w-full flex items-center gap-3 p-3 rounded-2xl border border-neutral-light-gray-1 hover:border-lummy-500 transition cursor-pointer text-left">
                 <span className="w-10 h-10 rounded-xl bg-secondary-blue-soft text-lummy-500 grid place-items-center shrink-0"><FileText className="w-5 h-5" /></span>
                 <div>
@@ -966,7 +970,7 @@ export default function OrderDetailPage() {
             )}
           </div>
           {/* Settlement rules: the policy that makes the guarantee credible */}
-          <div className="bg-neutral-white rounded-3xl border border-neutral-light-gray-1 p-5">
+          <div className="order-4 lg:order-none bg-neutral-white rounded-3xl border border-neutral-light-gray-1 p-5 min-w-0">
             <h2 className="font-semibold text-lg text-neutral-black mb-3">{t("How this order settles", "Cara pesanan ini selesai")}</h2>
             <ul className="flex flex-col gap-3 text-sm text-neutral-gray leading-relaxed">
               <li className="flex gap-2.5">

@@ -6,6 +6,9 @@
     <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&redirect_to={{ .RedirectTo }}"
        style="display:inline-block;background:#245397;color:#ffffff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:bold">Masuk / Sign in</a>
   </p>
+  <p style="margin:0 0 6px;font-size:14px;color:#1f2937">Link terbuka di aplikasi lain? Ketik kode ini di halaman masuk Lummy:</p>
+  <p style="margin:0 0 6px;font-size:13px;color:#6b7280">Did the link open in another app? Type this code on the Lummy sign-in page:</p>
+  <p style="margin:0 0 24px;font-size:28px;font-weight:bold;letter-spacing:6px;color:#245397">{{ .Token }}</p>
   <p style="margin:0 0 6px;font-size:13px;color:#6b7280">Link ini hanya berlaku sekali dan kedaluwarsa dalam satu jam. The link works once and expires in an hour.</p>
   <p style="margin:0;font-size:13px;color:#6b7280">Tidak merasa meminta email ini? Abaikan saja, akunmu tetap aman. Did not ask for this email? You can ignore it.</p>
 </div>

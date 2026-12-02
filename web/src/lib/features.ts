@@ -81,4 +81,12 @@ export const FEATURES = {
    * catches up from the database.
    */
   ledger: false,
+  /**
+   * Signing in with the code in the email as well as its link. On a phone the link often opens in the
+   * mail app's own browser, so the visitor is signed in there and not in the browser they came from
+   * (UX review, 2 Dec 2026); typing the code signs in the browser that asked. Turn it on once both
+   * templates in supabase/templates, which now print {{ .Token }}, are pasted into Supabase (Auth,
+   * Emails): until then the email has no code to type.
+   */
+  signInCode: false,
 } as const;
