@@ -508,7 +508,7 @@ function SellForm() {
             <div className="grid sm:grid-cols-3 gap-3">
               <Check
                 ok={!ai.pdfSuspicious}
-                label={t("PDF structure forensics", "Forensik struktur PDF")}
+                label={t("File check", "Cek file")}
                 detail={
                   !ai.pdfSuspicious
                     ? t("Clean, no tampering", "Bersih, bukan editan")
@@ -537,11 +537,11 @@ function SellForm() {
                 // next to a flag raised by the file's structure.
                 <Check
                   ok={!review.includes("flagged")}
-                  label={t("Forgery score", "Skor pemalsuan")}
+                  label={t("Risk score", "Skor risiko")}
                   detail={`${ai.forgeryScore}/100 · ${review.includes("flagged") ? t("goes to review", "masuk review") : t("in the clear", "aman")}`}
                 />
               ) : (
-                <Check ok={ai.forgeryScore < 60} label={t("Forgery score", "Skor pemalsuan")} detail={`${ai.forgeryScore}/100 · ${ai.forgeryScore < 60 ? t("in the clear", "aman") : t("needs review", "perlu review")}`} />
+                <Check ok={ai.forgeryScore < 60} label={t("Risk score", "Skor risiko")} detail={`${ai.forgeryScore}/100 · ${ai.forgeryScore < 60 ? t("in the clear", "aman") : t("needs review", "perlu review")}`} />
               )}
             </div>
             {check && check.reasons.length > 0 && (

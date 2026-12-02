@@ -226,7 +226,8 @@ function CheckoutInner() {
             </div>
           </div>
 
-          {!usdc && <TransferPolicyNote policy={event.transferPolicy} audience="buyer" />}
+          {/* Said once: where the buyer must tick the name rule, the tick box says it, with the way out (UX review, 2 Dec 2026). */}
+          {!usdc && !mustConfirmName && <TransferPolicyNote policy={event.transferPolicy} audience="buyer" />}
 
           {/* Payment. A show in Indonesia has one rail, QRIS, which covers e-wallets and bank apps
               alike; a show abroad priced in USDC is paid from the buyer's own wallet. */}
@@ -289,8 +290,8 @@ function CheckoutInner() {
               />
               <span>
                 {t(
-                  "I understand the gate checks that my ID card matches the name on the ticket, so I could be turned away even with a genuine ticket.",
-                  "Saya paham petugas gate mengecek apakah nama di KTP sama dengan nama di tiket, jadi saya bisa ditolak walaupun tiketnya asli."
+                  "I understand the gate checks that my ID card matches the name on the ticket, so I could be turned away even with a genuine ticket. If that happens, I file a claim with a photo from the gate and get my money back in full.",
+                  "Saya paham petugas gate mengecek apakah nama di KTP sama dengan nama di tiket, jadi saya bisa ditolak walaupun tiketnya asli. Kalau itu terjadi, saya ajukan klaim dengan foto dari gate dan uang saya kembali penuh."
                 )}
               </span>
             </label>
