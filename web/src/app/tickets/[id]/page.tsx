@@ -432,7 +432,7 @@ export default function OrderDetailPage() {
         <div className="bg-neutral-white rounded-3xl border border-lummy-500 p-6 min-w-0">
           <div className="flex items-center justify-between gap-3 mb-4">
             <span className="font-semibold text-neutral-black flex items-center gap-2">
-              <Lock className="w-5 h-5 text-lummy-500" /> {t("Escrow", "Escrow")}
+              <Lock className="w-5 h-5 text-lummy-500" /> {t("Your money", "Uangmu")}
             </span>
             <EscrowStatusPill phase={phase} />
           </div>
