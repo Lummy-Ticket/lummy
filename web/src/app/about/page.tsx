@@ -35,8 +35,8 @@ const problems = [
 const principles = [
   {
     en: "The seller is paid last", id: "Penjual dibayar paling akhir",
-    bodyEn: "Money waits in escrow until the show is over. Cheating stops paying when the payout comes after the gate.",
-    bodyId: "Uang menunggu di escrow sampai acara selesai. Menipu jadi tidak menguntungkan kalau pembayaran datang setelah gate.",
+    bodyEn: "Money is held until the show is over. Cheating stops paying when the payout comes after the gate.",
+    bodyId: "Uang ditahan sampai acara selesai. Menipu jadi tidak menguntungkan kalau pembayaran datang setelah gate.",
   },
   // With the hackathon showcase off (FEATURES.showcase) there is no ledger or USDC to explain away.
   FEATURES.showcase

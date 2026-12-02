@@ -291,7 +291,7 @@ function SellForm() {
     try {
       const base = { eventId: event.id, tierId: tier.id, askPrice: price, quantity: qty, splittable: false, gateKtp };
       const res = await createListing(check && ticketFile ? { ...base, ticket: ticketFile, holder: orderer } : { ...base, sample });
-      toast.success(res.status === "review" ? t("Submitted for admin review", "Diajukan untuk review admin") : t("Listing is live, protected by escrow.", "Listing tayang, dijaga escrow."));
+      toast.success(res.status === "review" ? t("Submitted for admin review", "Diajukan untuk review admin") : t("Listing is live. The buyer's money will be held until the show.", "Listing tayang, dijaga Lummy."));
       router.push("/seller");
       // The catalogue lives in the root layout: fetch it again so the new listing shows.
       router.refresh();
@@ -940,7 +940,7 @@ function SellForm() {
           ) : (
             <div className="flex items-start gap-2 text-sm text-neutral-gray bg-secondary-blue-extra rounded-2xl p-4">
               <ShieldCheck className="w-4 h-4 text-lummy-500 shrink-0 mt-0.5" />
-              {t("Once published, the sale is escrow-backed. You get paid after the show is over and the dispute window has passed.", "Setelah publish, penjualannya dijaga escrow. Kamu dibayar setelah konser selesai dan masa sengketa lewat.")}
+              {t("Once published, the buyer's money is held until the show. You get paid after the show is over and the claim window has passed.", "Setelah publish, penjualannya dijaga Lummy. Kamu dibayar setelah konser selesai dan masa klaim lewat.")}
             </div>
           )}
 

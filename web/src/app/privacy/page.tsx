@@ -209,8 +209,8 @@ const sections: LegalSection[] = [
     title: { en: "Your rights", id: "Hakmu" },
     body: [
       {
-        en: `Under Indonesia's Personal Data Protection Law (UU 27/2022) you may ask to see, correct or delete your data, or withdraw your consent. Write to ${CONTACT_EMAIL} from the email on your account. We answer as soon as we can and tell you if something cannot be deleted yet, for example while a sale is still in escrow.`,
-        id: `Menurut UU Pelindungan Data Pribadi (UU 27/2022), kamu boleh meminta melihat, memperbaiki, atau menghapus datamu, atau menarik persetujuanmu. Kirim email ke ${CONTACT_EMAIL} dari alamat email akunmu. Kami menjawab secepatnya dan memberi tahu kalau ada yang belum bisa dihapus, misalnya selama transaksi masih di escrow.`,
+        en: `Under Indonesia's Personal Data Protection Law (UU 27/2022) you may ask to see, correct or delete your data, or withdraw your consent. Write to ${CONTACT_EMAIL} from the email on your account. We answer as soon as we can and tell you if something cannot be deleted yet, for example while a sale is still held.`,
+        id: `Menurut UU Pelindungan Data Pribadi (UU 27/2022), kamu boleh meminta melihat, memperbaiki, atau menghapus datamu, atau menarik persetujuanmu. Kirim email ke ${CONTACT_EMAIL} dari alamat email akunmu. Kami menjawab secepatnya dan memberi tahu kalau ada yang belum bisa dihapus, misalnya selama transaksi masih ditahan.`,
       },
     ],
   },

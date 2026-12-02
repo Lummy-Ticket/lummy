@@ -212,7 +212,7 @@ export default function OrderDetailPage() {
           toast.success(
             stored.chain
               ? t("The window closed in silence. The contract paid the seller.", "Masa sengketa lewat tanpa klaim. Kontrak membayar penjual.")
-              : t("The window closed in silence. The escrow released the payment to the seller.", "Masa sengketa lewat tanpa klaim. Escrow mencairkan pembayaran ke penjual.")
+              : t("The window closed in silence. Lummy paid the seller.", "Masa klaim lewat tanpa klaim. Lummy mencairkan pembayaran ke penjual.")
           );
         refreshOrder();
         refreshLive();
@@ -301,7 +301,7 @@ export default function OrderDetailPage() {
     setTimeout(() => {
       markEventFinished(order.id);
       setActing(false);
-      toast.success(t("Event marked as finished. The 48h dispute window is now running.", "Event ditandai selesai. Masa sengketa 48 jam mulai berjalan."));
+      toast.success(t("Event marked as finished. The 48h claim window is now running.", "Event ditandai selesai. Masa klaim 48 jam mulai berjalan."));
     }, 900);
   };
   const skipWindow = () => {
@@ -310,7 +310,7 @@ export default function OrderDetailPage() {
       fastForwardWindow(order.id);
       sweepAutoRelease();
       setActing(false);
-      toast.success(t("Window elapsed. The escrow paid the seller automatically.", "Masa sengketa lewat. Escrow otomatis membayar penjual."));
+      toast.success(t("Window elapsed. Lummy paid the seller automatically.", "Masa klaim lewat. Lummy otomatis membayar penjual."));
     }, 900);
   };
 
@@ -339,7 +339,7 @@ export default function OrderDetailPage() {
         openDispute(order.id, { reason, note: { en: note, id: note }, evidence: evidence ?? undefined });
       }
       if (onchain) refreshLive();
-      toast.success(t("Dispute filed. A Lummy arbiter will review your evidence.", "Sengketa diajukan. Arbiter Lummy akan meninjau buktimu."));
+      toast.success(t("Claim filed. The Lummy team will review your evidence.", "Klaim diajukan. Tim Lummy akan meninjau buktimu."));
     } catch (e) {
       const what = onchain ? t("The contract refused the dispute", "Kontrak menolak sengketa") : t("The claim was not filed", "Klaim gagal diajukan");
       toast.error(`${what}: ${errText(e)}`);
@@ -381,14 +381,14 @@ export default function OrderDetailPage() {
     setOptingOut(false);
     if (!account) {
       refundPostponed(order.id);
-      toast.success(t("Refunded. The escrow released it back to you.", "Dana dikembalikan. Escrow melepasnya balik ke kamu."));
+      toast.success(t("Refunded to you.", "Dana dikembalikan ke kamu."));
       return;
     }
     setActing(true);
     try {
       await orderAction(order.id, { action: "postponed-refund" });
       await refreshOrder();
-      toast.success(t("Refunded, fee included. The escrow released it back to you.", "Dana dikembalikan, termasuk biaya layanan. Escrow melepasnya balik ke kamu."));
+      toast.success(t("Refunded to you, fee included.", "Dana dikembalikan ke kamu, termasuk biaya layanan."));
     } catch (e) {
       toast.error(`${t("Not refunded", "Gagal direfund")}: ${errText(e)}`);
     } finally {
@@ -452,20 +452,20 @@ export default function OrderDetailPage() {
                 : account
                   ? t("Held by our payment provider (Xendit) until the show is over, not paid to the seller.", "Dipegang penyedia pembayaran kami (Xendit) sampai konser selesai, tidak dibayarkan ke penjual.")
                   : t("Held until the show is over, not paid to the seller. A sample order: no money moved.", "Ditahan sampai konser selesai, tidak dibayarkan ke penjual. Pesanan contoh: tidak ada uang yang berpindah."))}
-            {phase === "WINDOW_OPEN" && t("The show is over. Funds stay locked while the dispute window runs.", "Konser sudah selesai. Dana tetap terkunci selama masa sengketa berjalan.")}
-            {phase === "WINDOW_CLOSED" && t("The window has elapsed. Releasing to the seller.", "Masa sengketa sudah lewat. Dana sedang dicairkan ke penjual.")}
-            {phase === "IN_REVIEW" && t("Frozen while an arbiter reviews the dispute. Nothing moves until there is a verdict.", "Dibekukan selama arbiter meninjau sengketa. Tidak ada yang bergerak sampai ada putusan.")}
+            {phase === "WINDOW_OPEN" && t("The show is over. Funds stay locked while the claim window runs.", "Konser sudah selesai. Dana tetap terkunci selama masa klaim berjalan.")}
+            {phase === "WINDOW_CLOSED" && t("The window has elapsed. Releasing to the seller.", "Masa klaim sudah lewat. Dana sedang dicairkan ke penjual.")}
+            {phase === "IN_REVIEW" && t("Frozen while the Lummy team reviews the claim. Nothing moves until there is a verdict.", "Dibekukan selama tim Lummy meninjau klaim. Tidak ada yang bergerak sampai ada putusan.")}
             {phase === "RELEASED" && !ledgerOnly && (order.autoReleased
-              ? t(`Paid out to the seller. No dispute was filed within ${win.en}.`, `Sudah cair ke penjual. Tidak ada sengketa dalam ${win.id}.`)
-              : t("Paid out to the seller after the arbiter reviewed the dispute.", "Cair ke penjual setelah arbiter meninjau sengketa."))}
+              ? t(`Paid out to the seller. No dispute was filed within ${win.en}.`, `Sudah cair ke penjual. Tidak ada klaim dalam ${win.id}.`)
+              : t("Paid out to the seller after the Lummy team reviewed the claim.", "Cair ke penjual setelah tim Lummy meninjau klaim."))}
             {phase === "RELEASED" && ledgerOnly && (order.autoReleased
-              ? t(`Released to the seller: no dispute was filed within ${win.en}. It is recorded in the public ledger; bank payouts are not live yet.`, `Dilepas untuk penjual: tidak ada sengketa dalam ${win.id}. Tercatat di buku besar publik; pencairan ke rekening belum aktif.`)
-              : t("Released to the seller after the arbiter reviewed the dispute. It is recorded in the public ledger; bank payouts are not live yet.", "Dilepas untuk penjual setelah arbiter meninjau sengketa. Tercatat di buku besar publik; pencairan ke rekening belum aktif."))}
+              ? t(`Released to the seller: no claim was filed within ${win.en}. Bank payouts are not live yet.`, `Dilepas untuk penjual: tidak ada klaim dalam ${win.id}. Pencairan ke rekening belum aktif.`)
+              : t("Released to the seller after the Lummy team reviewed the claim. Bank payouts are not live yet.", "Dilepas untuk penjual setelah tim Lummy meninjau klaim. Pencairan ke rekening belum aktif."))}
             {phase === "REFUNDED" && (order.autoRefundReason === "EVENT_CANCELLED"
               ? t("Returned automatically when the organiser cancelled the show.", "Dikembalikan otomatis saat penyelenggara membatalkan acara.")
               : order.autoRefundReason === "EVENT_POSTPONED"
               ? t("Returned when you chose the money over the new date.", "Dikembalikan saat kamu memilih dana kembali, bukan tanggal baru.")
-              : t("Returned to you after the arbiter reviewed the evidence.", "Dikembalikan ke kamu setelah arbiter meninjau bukti."))}
+              : t("Returned to you after the Lummy team reviewed the evidence.", "Dikembalikan ke kamu setelah tim Lummy meninjau bukti."))}
           </p>
 
           <div className="mt-6 mb-1">
@@ -481,8 +481,8 @@ export default function OrderDetailPage() {
               </div>
               <p className="text-xs text-secondary-pink-dark mt-1.5 leading-relaxed">
                 {t(
-                  "Nobody has to file anything. While the money is still in escrow it simply goes back, and the seller is not charged either: no one is at fault here.",
-                  "Tidak ada yang perlu mengajukan apa pun. Selama dananya masih di escrow, uangnya otomatis kembali, dan penjual juga tidak dikenai penalti: di sini tidak ada yang salah."
+                  "Nobody has to file anything. While the money is still held it simply goes back, and the seller is not charged either: no one is at fault here.",
+                  "Tidak ada yang perlu mengajukan apa pun. Selama dananya masih ditahan, uangnya otomatis kembali, dan penjual juga tidak dikenai penalti: di sini tidak ada yang salah."
                 )}
               </p>
             </div>
@@ -499,8 +499,8 @@ export default function OrderDetailPage() {
               )}
               <p className="text-xs text-secondary-brown-dark mt-1.5 leading-relaxed">
                 {t(
-                  "Your ticket stays valid for the new date and the escrow holds until then. If the new date does not work for you, take the money back instead, fee included, until the show starts. No arbiter needed either way.",
-                  "Tiketmu tetap berlaku untuk tanggal baru dan escrow menahan dananya sampai saat itu. Kalau tanggal barunya tidak cocok, ambil uangmu kembali, termasuk biaya layanan, selama acaranya belum mulai. Dua-duanya tidak perlu arbiter."
+                  "Your ticket stays valid for the new date and your money stays held until then. If the new date does not work for you, take the money back instead, fee included, until the show starts. No Lummy team needed either way.",
+                  "Tiketmu tetap berlaku untuk tanggal baru dan dananya tetap ditahan sampai saat itu. Kalau tanggal barunya tidak cocok, ambil uangmu kembali, termasuk biaya layanan, selama acaranya belum mulai. Dua-duanya tidak perlu tim Lummy."
                 )}
               </p>
               {canRefundPostponed(order, now) && !(onchain && !account) && (
@@ -685,7 +685,7 @@ export default function OrderDetailPage() {
                 </Link>
                 <Link href={`/proof/${EXAMPLE_PROOFS.qrisRefunded}`} className="mt-1.5 flex items-start gap-1.5 text-primary-navy font-medium hover:opacity-80">
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  {t("A QRIS test order: paid, claimed, refunded by an arbiter's ruling", "Pesanan QRIS uji: dibayar, diklaim, direfund lewat putusan arbiter")}
+                  {t("A QRIS test order: paid, claimed, refunded by the Lummy team's ruling", "Pesanan QRIS uji: dibayar, diklaim, direfund lewat putusan tim Lummy")}
                 </Link>
               </div>
             </div>
@@ -733,7 +733,7 @@ export default function OrderDetailPage() {
                 <li className="pl-4 relative">
                   <span className="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-lummy-500 border-2 border-neutral-white" />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm text-neutral-black">{t("Funds locked in escrow", "Dana dikunci di escrow")}</span>
+                    <span className="text-sm text-neutral-black">{t("Money held", "Dana ditahan")}</span>
                     {showProof && onchain && <a href={onchainTx(onchain, onchain.txs.fund)} target="_blank" rel="noreferrer" className="text-xs text-primary-navy flex items-center gap-1 shrink-0">{shortHash(onchain.txs.fund, 4)} <ExternalLink className="w-3 h-3" /></a>}
                   </div>
                   <span className="text-xs text-neutral-gray">{formatDateTime(order.createdAtISO)}</span>
@@ -741,14 +741,14 @@ export default function OrderDetailPage() {
                 {endedAt && (
                   <li className="pl-4 relative">
                     <span className="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-lummy-500 border-2 border-neutral-white" />
-                    <span className="text-sm text-neutral-black">{t(`Event finished, ${win.en} window opened`, `Acara selesai, masa sengketa ${win.id} dibuka`)}</span>
+                    <span className="text-sm text-neutral-black">{t(`Event finished, ${win.en} window opened`, `Acara selesai, masa klaim ${win.id} dibuka`)}</span>
                     <span className="block text-xs text-neutral-gray">{formatDateTime(endedAt)}</span>
                   </li>
                 )}
                 {order.dispute && (
                   <li className="pl-4 relative">
                     <span className="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-secondary-orange-dark border-2 border-neutral-white" />
-                    <span className="text-sm text-neutral-black">{t("Dispute filed with evidence", "Sengketa diajukan dengan bukti")}</span>
+                    <span className="text-sm text-neutral-black">{t("Claim filed with evidence", "Klaim diajukan dengan bukti")}</span>
                     <span className="block text-xs text-neutral-gray">{formatDateTime(order.dispute.openedAtISO)}</span>
                   </li>
                 )}
@@ -929,8 +929,8 @@ export default function OrderDetailPage() {
                     {order.escrowStatus === "REFUNDED"
                       ? t("Closed: the order was refunded", "Ditutup: pesanan sudah direfund")
                       : t(
-                          "A sample order has no real ticket file. On a real order, the seller's PDF opens here once your payment is in escrow.",
-                          "Pesanan contoh tidak punya file tiket sungguhan. Di pesanan sungguhan, PDF dari penjual bisa dibuka di sini begitu pembayaranmu masuk escrow."
+                          "A sample order has no real ticket file. On a real order, the seller's PDF opens here once your payment is in.",
+                          "Pesanan contoh tidak punya file tiket sungguhan. Di pesanan sungguhan, PDF dari penjual bisa dibuka di sini begitu pembayaranmu masuk."
                         )}
                   </div>
                 </div>
@@ -979,8 +979,8 @@ export default function OrderDetailPage() {
               <li className="flex gap-2.5">
                 <Gavel className="w-4 h-4 text-lummy-500 shrink-0 mt-0.5" />
                 <span>{t(
-                  "A refund is a claim with proof from the gate, decided by an arbiter.",
-                  "Refund itu klaim dengan bukti dari gate, diputus arbiter."
+                  "A refund is a claim with proof from the gate, decided by the Lummy team.",
+                  "Refund itu klaim dengan bukti dari gate, diputus tim Lummy."
                 )}</span>
               </li>
               <li className="flex gap-2.5">
@@ -1246,8 +1246,8 @@ export default function OrderDetailPage() {
         </div>
         <p className="text-sm text-neutral-gray leading-relaxed mt-3">
           {t(
-            "An arbiter reviews this, it is not an automatic refund. If you actually got in, the seller still gets paid.",
-            "Ini ditinjau arbiter, bukan refund otomatis. Kalau kamu memang berhasil masuk, penjual tetap dibayar."
+            "The Lummy team reviews this, it is not an automatic refund. If you actually got in, the seller still gets paid.",
+            "Ini ditinjau tim Lummy, bukan refund otomatis. Kalau kamu memang berhasil masuk, penjual tetap dibayar."
           )}
         </p>
 
@@ -1323,8 +1323,8 @@ export default function OrderDetailPage() {
                   </button>
                   <p className="text-[11px] text-neutral-gray leading-relaxed">
                     {t(
-                      "Straight from your camera roll is best: the time it was taken, and your ticket's code if it is in the picture, are read from the photo. Only the seller and our arbiter can open it.",
-                      "Paling baik langsung dari galeri: waktu pengambilan, dan kode tiketmu kalau ada di foto, dibaca dari fotonya. Cuma penjual dan arbiter kami yang bisa membukanya."
+                      "Straight from your camera roll is best: the time it was taken, and your ticket's code if it is in the picture, are read from the photo. Only the seller and our team can open it.",
+                      "Paling baik langsung dari galeri: waktu pengambilan, dan kode tiketmu kalau ada di foto, dibaca dari fotonya. Cuma penjual dan tim kami yang bisa membukanya."
                     )}
                   </p>
                   {evidence?.upload && <EvidencePhoto orderId={order.id} side="buyer" evidence={evidence} link={false} />}
@@ -1413,7 +1413,7 @@ export default function OrderDetailPage() {
 
         <div className="flex gap-3 mt-5">
           <Button.Ghost className="flex-1 text-sm" onClick={() => setShowDispute(false)}>{t("Cancel", "Batal")}</Button.Ghost>
-          <Button.Primary wrapperClass="flex-1" className="w-full text-sm" disabled={!canSubmit} onClick={submitDispute}>{t("File dispute", "Kirim sengketa")}</Button.Primary>
+          <Button.Primary wrapperClass="flex-1" className="w-full text-sm" disabled={!canSubmit} onClick={submitDispute}>{t("File dispute", "Kirim klaim")}</Button.Primary>
         </div>
       </Modal>
 

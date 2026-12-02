@@ -296,8 +296,8 @@ export function checkEvidence(
     ok: filedInTime,
     label: { en: "Filed within the window", id: "Diajukan dalam masa berlaku" },
     detail: filedInTime
-      ? { en: "Raised while the escrow still held the money.", id: "Diajukan selagi dananya masih ditahan escrow." }
-      : { en: "Raised after the window closed.", id: "Diajukan setelah masa sengketa tutup." },
+      ? { en: "Raised while the money was still held.", id: "Diajukan selagi dananya masih ditahan." }
+      : { en: "Raised after the window closed.", id: "Diajukan setelah masa klaim tutup." },
   };
 
   if (reason === "NOT_DELIVERED") {
@@ -499,8 +499,8 @@ export function remedyOptions(o: Order, reason: DisputeReason, now: number = Dat
       amount: 0,
       label: REMEDY_LABEL.REPLACEMENT,
       note: {
-        en: "Seat the buyer from another listing for the same show, escrow stays open.",
-        id: "Dudukkan pembeli dari listing lain di acara yang sama, escrow tetap berjalan.",
+        en: "Seat the buyer from another listing for the same show, the money stays held.",
+        id: "Dudukkan pembeli dari listing lain di acara yang sama, dananya tetap ditahan.",
       },
     });
   }
@@ -560,11 +560,11 @@ export function suggestedRemedy(o: Order, reason: DisputeReason, check: Evidence
 export function verdictRationale(o: Order, d: Dispute, check: EvidenceCheck, remedy: Remedy, now: number = Date.now()): Bi {
   const suggested = suggestedRemedy(o, d.reason, check, now);
   if (remedy === "RELEASE_SELLER" && suggested !== "RELEASE_SELLER")
-    return { en: "Arbiter overrode the automated read and released to the seller.", id: "Arbiter mengesampingkan pembacaan otomatis dan mencairkan ke penjual." };
+    return { en: "The Lummy team overrode the automated read and released to the seller.", id: "Tim Lummy mengesampingkan pembacaan otomatis dan mencairkan ke penjual." };
   if (remedy !== "RELEASE_SELLER" && suggested === "RELEASE_SELLER")
     return {
-      en: "Arbiter overrode the automated read and ruled for the buyer after weighing the evidence.",
-      id: "Arbiter mengesampingkan pembacaan otomatis dan memutus untuk pembeli setelah menimbang buktinya.",
+      en: "The Lummy team overrode the automated read and ruled for the buyer after weighing the evidence.",
+      id: "Tim Lummy mengesampingkan pembacaan otomatis dan memutus untuk pembeli setelah menimbang buktinya.",
     };
   return suggestedRationale(d, check);
 }

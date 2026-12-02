@@ -193,7 +193,7 @@ export default function HowItWorks() {
           ? "Bayar dalam rupiah dari aplikasi bank atau e-wallet apa pun. Xendit, penyedia pembayaran kami, menahan harga tiketnya (untuk sekarang di mode uji) sampai acara, jadi penjual belum dibayar. Biaya layanan dan e-meterai tampil sebelum kamu bayar."
           : "Bayar dalam rupiah dari aplikasi bank atau e-wallet apa pun. Xendit, penyedia pembayaran kami, menahan harga tiketnya (untuk sekarang di mode uji) sampai acara, jadi penjual belum dibayar. Biaya layanan tampil sebelum kamu bayar."
       ) + (FEATURES.showcase ? t(" A show abroad is paid in USDC instead (below).", " Acara di luar negeri dibayar dengan USDC (di bawah).") : ""),
-      state: t("Held in escrow", "Ditahan escrow"),
+      state: t("Held", "Ditahan"),
       tone: "held",
     },
     {
@@ -252,7 +252,7 @@ export default function HowItWorks() {
     t("Silence means it went fine. The sale is done.", "Diam artinya lancar. Transaksi selesai."),
   ];
   const buyTrackAt = [-1, 1, 1, 2, 3];
-  const buyTrack = [t("Paid", "Dibayar"), t("In escrow", "Di escrow"), t("Show over", "Acara selesai"), FEATURES.payouts ? t("Seller paid", "Penjual dibayar") : t("Released", "Dilepas")];
+  const buyTrack = [t("Paid", "Dibayar"), t("Held", "Ditahan"), t("Show over", "Acara selesai"), FEATURES.payouts ? t("Seller paid", "Penjual dibayar") : t("Released", "Dilepas")];
 
   // The show picks the rail (tasks/founder-house-usdc.md): crypto is no legal payment in
   // Indonesia, so shows there take rupiah, and shows abroad take USDC. Both run on test money.
@@ -379,13 +379,13 @@ export default function HowItWorks() {
       title: t("A buyer pays", "Pembeli membayar"),
       body: t(
         FEATURES.sellerIdCard
-          ? "The money goes into escrow and the buyer gets the letter of authorisation straight away. Your ID card photo, if you added one, is stored encrypted, shown only close to the show with the buyer's name across it, and deleted after."
-          : "The money goes into escrow and the buyer can download the draft letter of authorisation straight away. Where the venue checks names, you sign it on a Rp10,000 stamp and give it to the buyer with a copy of your ID card; Lummy does not store ID cards yet.",
+          ? "The money is held and the buyer gets the letter of authorisation straight away. Your ID card photo, if you added one, is stored encrypted, shown only close to the show with the buyer's name across it, and deleted after."
+          : "The money is held and the buyer can download the draft letter of authorisation straight away. Where the venue checks names, you sign it on a Rp10,000 stamp and give it to the buyer with a copy of your ID card; Lummy does not store ID cards yet.",
         FEATURES.sellerIdCard
-          ? "Uangnya masuk escrow dan pembeli langsung menerima surat kuasa. Foto KTP-mu, kalau ada, disimpan terenkripsi, hanya tampil mendekati acara dengan nama pembeli di atasnya, lalu dihapus setelahnya."
-          : "Uangnya masuk escrow dan pembeli langsung bisa mengunduh draf surat kuasa. Kalau venue mengecek nama, kamu menandatanganinya di atas meterai Rp10.000 dan menyerahkannya ke pembeli bersama fotokopi KTP-mu; Lummy belum menyimpan KTP."
+          ? "Uangnya ditahan dan pembeli langsung menerima surat kuasa. Foto KTP-mu, kalau ada, disimpan terenkripsi, hanya tampil mendekati acara dengan nama pembeli di atasnya, lalu dihapus setelahnya."
+          : "Uangnya ditahan dan pembeli langsung bisa mengunduh draf surat kuasa. Kalau venue mengecek nama, kamu menandatanganinya di atas meterai Rp10.000 dan menyerahkannya ke pembeli bersama fotokopi KTP-mu; Lummy belum menyimpan KTP."
       ),
-      state: t("Sold, held in escrow", "Terjual, ditahan escrow"),
+      state: t("Sold, money held", "Terjual, ditahan"),
       tone: "held",
     },
     {
@@ -395,11 +395,11 @@ export default function HowItWorks() {
       body: FEATURES.payouts
         ? t(
             `${DISPUTE_WINDOW_H} hours after the show, if no claim stands, the escrow pays out to the bank account in your profile.`,
-            `${DISPUTE_WINDOW_H} jam setelah acara, kalau tidak ada klaim yang terbukti, escrow mencairkan dana ke rekening di profilmu.`
+            `${DISPUTE_WINDOW_H} jam setelah acara, kalau tidak ada klaim yang terbukti, Lummy mencairkan dana ke rekening di profilmu.`
           )
         : t(
             `${DISPUTE_WINDOW_H} hours after the show, if no claim stands, the escrow releases the money to you. Payouts to the bank account in your profile start when Lummy takes real money; until then a payout is a public record.`,
-            `${DISPUTE_WINDOW_H} jam setelah acara, kalau tidak ada klaim yang terbukti, escrow melepas dananya untukmu. Pencairan ke rekening di profilmu dimulai saat Lummy menerima uang sungguhan; sampai saat itu, pencairan berupa catatan publik.`
+            `${DISPUTE_WINDOW_H} jam setelah acara, kalau tidak ada klaim yang terbukti, Lummy melepas dananya untukmu. Pencairan ke rekening di profilmu dimulai saat Lummy menerima uang sungguhan; sampai saat itu, pencairan berupa catatan publik.`
           ),
       state: FEATURES.payouts ? t("Paid out", "Sudah cair") : t("Released to you", "Dilepas untukmu"),
       tone: "done",
@@ -540,7 +540,7 @@ export default function HowItWorks() {
         </div>
       </div>
       <p className="mt-3 text-xs text-neutral-gray">
-        {t("Only the ticket price sits in escrow. The fees are charged separately at checkout.", "Yang masuk escrow hanya harga tiketnya. Biaya-biayanya ditagih terpisah saat checkout.")}
+        {t("Only the ticket price is held. The fees are charged separately at checkout.", "Yang ditahan hanya harga tiketnya. Biaya-biayanya ditagih terpisah saat checkout.")}
       </p>
     </ExampleCard>
   );

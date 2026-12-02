@@ -109,8 +109,8 @@ function ListingRow({ event, listing, qty, cheapest, index, sampleTag, mine }: {
         {aboutSeller && (
           <p data-seller-note className="text-xs text-neutral-gray bg-secondary-gray-soft rounded-xl p-3 max-w-md leading-relaxed">
             {t(
-              `Lummy does not show seller records yet, and you do not have to trust the seller: your money is held in escrow until the show is over, and if you are turned away with proof, it comes back. A seller whose ticket fails loses the sale and pays a ${SELLER_PENALTY_PCT}% penalty${PENALTY_NOTE.en}.`,
-              `Lummy belum menampilkan riwayat penjual, dan kamu tidak perlu memercayai penjualnya: uangmu ditahan escrow sampai acara selesai, dan kalau ditolak di gate dengan bukti, uangmu kembali. Penjual yang tiketnya gagal kehilangan penjualannya dan kena penalti ${SELLER_PENALTY_PCT}%${PENALTY_NOTE.id}.`
+              `Lummy does not show seller records yet, and you do not have to trust the seller: your money is held until the show is over, and if you are turned away with proof, it comes back. A seller whose ticket fails loses the sale and pays a ${SELLER_PENALTY_PCT}% penalty${PENALTY_NOTE.en}.`,
+              `Lummy belum menampilkan riwayat penjual, dan kamu tidak perlu memercayai penjualnya: uangmu ditahan sampai acara selesai, dan kalau ditolak di gate dengan bukti, uangmu kembali. Penjual yang tiketnya gagal kehilangan penjualannya dan kena penalti ${SELLER_PENALTY_PCT}%${PENALTY_NOTE.id}.`
             )}{" "}
             <Link href="/how-it-works#coverage" className="text-primary-navy font-medium">{t("When something goes wrong", "Kalau ada masalah")}</Link>
           </p>
@@ -380,7 +380,7 @@ export default function EventDetailPage() {
           <div className="bg-neutral-white rounded-3xl border border-lummy-500 overflow-hidden">
             <div className="p-6">
               <div className="flex items-center gap-2 text-primary-navy font-semibold">
-                <Lock className="w-5 h-5" /> {t("Protected by escrow", "Dilindungi escrow")}
+                <Lock className="w-5 h-5" /> {t("Your money is held until the show is over", "Uangmu ditahan sampai acara selesai")}
               </div>
               <ul className="mt-4 flex flex-col gap-2.5 text-sm text-neutral-gray">
                 <li className="flex gap-2"><CheckCircle2 className="w-4 h-4 text-secondary-green-dark shrink-0 mt-0.5" /> {t("The seller is paid after the show, not before", "Penjual dibayar setelah acara, bukan sebelumnya")}</li>

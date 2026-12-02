@@ -45,7 +45,7 @@ function PromoteModal({ listing, onClose }: { listing: SellerListing | null; onC
   const searchLink = `https://x.com/search?q=${q}&f=live`;
   const listingLink = `https://lummy.id/events/${listing.eventId}`;
   // The caption stays in Indonesian: it gets pasted straight into local fan communities.
-  const caption = `WTS tiket ${listing.eventTitle} (${listing.tierName}), aman via Lummy, dana di-escrow sampai konser selesai. Beli lewat link ya biar dilindungi 👇 ${listingLink}`;
+  const caption = `WTS tiket ${listing.eventTitle} (${listing.tierName}), aman via Lummy, dana ditahan sampai konser selesai. Beli lewat link ya biar dilindungi 👇 ${listingLink}`;
   const copy = (t: string, m: string) => { navigator.clipboard?.writeText(t); toast.success(m); };
   // Every listing is a sample until real sellers list (lib/features.ts), so nothing here is for
   // posting yet: the caption and link are shown, not offered to copy.
@@ -88,7 +88,7 @@ function PromoteModal({ listing, onClose }: { listing: SellerListing | null; onC
         </div>
         <div className="flex items-start gap-2 text-xs text-neutral-gray bg-secondary-blue-extra rounded-xl p-3">
           <ShieldCheck className="w-4 h-4 text-lummy-500 shrink-0 mt-0.5" />
-          <span>{t("Remind buyers to purchase through this link, that is what puts the money in escrow. Never take a direct bank transfer.", "Ingatkan pembeli untuk beli lewat link ini, itu yang bikin dananya masuk escrow. Jangan pernah terima transfer langsung.")}</span>
+          <span>{t("Remind buyers to purchase through this link, that is what keeps the money held until the show. Never take a direct bank transfer.", "Ingatkan pembeli untuk beli lewat link ini, itu yang bikin dananya ditahan sampai acara selesai. Jangan pernah terima transfer langsung.")}</span>
         </div>
       </div>
     </Modal>

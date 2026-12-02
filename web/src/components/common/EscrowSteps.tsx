@@ -34,19 +34,19 @@ export function EscrowSteps({ order, phase, windowText }: { order: Order; phase:
   const steps = [
     // An order locked in the escrow contract was paid in USDC, not by QRIS (it said QRIS, 10 Nov 2026).
     { Icon: Check, label: t("Paid", "Dibayar"), sub: order.chain ? "USDC" : "QRIS" },
-    { Icon: Lock, label: t("In escrow", "Di escrow"), sub: t("until the show ends", "sampai acara selesai") },
+    { Icon: Lock, label: t("Held", "Ditahan"), sub: t("until the show ends", "sampai acara selesai") },
     cancelled
       ? { Icon: Flag, label: t("Show cancelled", "Acara batal"), sub: t("by the organiser", "oleh penyelenggara") }
       : movedOut
       ? { Icon: Flag, label: t("Show postponed", "Acara diundur"), sub: t("you chose the money", "kamu pilih dana kembali") }
       : phase === "IN_REVIEW"
-      ? { Icon: Flag, label: t("Claim filed", "Klaim diajukan"), sub: t("an arbiter decides", "arbiter memutus") }
+      ? { Icon: Flag, label: t("Claim filed", "Klaim diajukan"), sub: t("the Lummy team decides", "tim Lummy memutus") }
       : ruled
-      ? { Icon: Scale, label: t("Claim decided", "Klaim diputus"), sub: t("by an arbiter", "oleh arbiter") }
+      ? { Icon: Scale, label: t("Claim decided", "Klaim diputus"), sub: t("by the Lummy team", "oleh tim Lummy") }
       : {
           Icon: Flag,
           label: t("Show over", "Acara selesai"),
-          sub: at > 2 ? t("window closed", "masa sengketa tutup") : t(`${windowText} to raise a problem`, `${windowText} untuk melapor`),
+          sub: at > 2 ? t("window closed", "masa klaim tutup") : t(`${windowText} to raise a problem`, `${windowText} untuk melapor`),
         },
     refunded
       ? { Icon: RotateCcw, label: t("Money back", "Uang kembali"), sub: t("to you", "ke kamu") }
@@ -54,7 +54,7 @@ export function EscrowSteps({ order, phase, windowText }: { order: Order; phase:
       ? { Icon: Scale, label: t("Verdict", "Putusan"), sub: t("refund or payout", "refund atau cair") }
       : phase === "WINDOW_CLOSED"
       ? { Icon: Hourglass, label: t("Paying out", "Sedang cair"), sub: t("to the seller", "ke penjual") }
-      : { Icon: Banknote, label: t("Seller paid", "Penjual dibayar"), sub: settled ? t("done", "selesai") : t("after the window", "setelah masa sengketa") },
+      : { Icon: Banknote, label: t("Seller paid", "Penjual dibayar"), sub: settled ? t("done", "selesai") : t("after the window", "setelah masa klaim") },
   ];
 
   return (

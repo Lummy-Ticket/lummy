@@ -86,7 +86,7 @@ export function Footer() {
       </div>
       <div className="border-t border-neutral-light-gray-1">
         <div className="max-w-7xl mx-auto px-5 lg:px-10 py-5 flex flex-col sm:flex-row justify-between gap-2 text-xs text-neutral-gray">
-          <span>© 2026 Lummy Ticket · {TEST_MODE ? t("Beta, test payments for the public", "Beta, pembayaran uji untuk umum") : t("Escrow-backed ticket resale", "Resale tiket dengan escrow")}</span>
+          <span>© 2026 Lummy Ticket · {TEST_MODE ? t("Beta, test payments for the public", "Beta, pembayaran uji untuk umum") : t("Ticket resale, money held until the show", "Resale tiket, uang ditahan sampai acara selesai")}</span>
           <span>{t("Built for Indonesia.", "Dibangun untuk Indonesia.")}</span>
         </div>
       </div>

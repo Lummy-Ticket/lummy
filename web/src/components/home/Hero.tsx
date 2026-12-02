@@ -26,7 +26,7 @@ export function Hero({ quickCats }: { quickCats: string[] }) {
   // The stored user only after hydration, so the server and the first client render agree.
   const me = useHydrated() ? user : null;
   const terms = [
-    { label: t("Your money", "Uangmu"), value: t("Held in escrow", "Ditahan escrow") },
+    { label: t("Your money", "Uangmu"), value: t("Held", "Ditahan") },
     { label: t("Seller is paid", "Penjual dibayar"), value: t("After the show", "Setelah acara") },
     { label: t("Price cap", "Batas harga"), value: t(`${CAP_PCT}% of face value`, `${CAP_PCT}% harga asli`) },
     { label: t("Every ticket", "Tiap tiket"), value: t("Checked before sale", "Dicek sebelum dijual") },

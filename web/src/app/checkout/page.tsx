@@ -138,7 +138,7 @@ function CheckoutInner() {
       toast.success(
         onchain
           ? t("Paid. Your money is locked in the escrow contract on Arbitrum.", "Pembayaran berhasil. Dana kamu dikunci di kontrak escrow di Arbitrum.")
-          : t("Order saved to your account. The payment was simulated; the escrow rules are real.", "Pesanan tersimpan di akunmu. Pembayarannya simulasi, aturan escrow-nya sungguhan.")
+          : t("Order saved to your account. The payment was simulated; the rules are real.", "Pesanan tersimpan di akunmu. Pembayarannya simulasi, aturannya sungguhan.")
       );
       router.push(`/tickets/${id}`);
       // The catalogue lives in the root layout, which a client navigation keeps: fetch it again so
@@ -187,7 +187,7 @@ function CheckoutInner() {
     toast.success(
       chain
         ? t("Paid. Your money is locked in the escrow contract on Arbitrum.", "Pembayaran berhasil. Dana kamu dikunci di kontrak escrow di Arbitrum.")
-        : t("Paid. Your money is now in escrow.", "Pembayaran berhasil. Dana kamu sekarang di escrow.")
+        : t("Paid. Your money is now held.", "Pembayaran berhasil. Dana kamu sekarang ditahan.")
     );
     router.push(`/tickets/${id}`);
   };
@@ -260,7 +260,7 @@ function CheckoutInner() {
                 )
               : t(
                   `Your payment waits in escrow until ${DISPUTE_WINDOW_H} hours after the show. Turned away at the gate? File a claim with a photo from there and the Lummy team decides.`,
-                  `Pembayaranmu ditahan escrow sampai ${DISPUTE_WINDOW_H} jam setelah acara. Ditolak di gate? Ajukan klaim dengan foto dari sana, lalu tim Lummy yang memutuskan.`
+                  `Pembayaranmu ditahan sampai ${DISPUTE_WINDOW_H} jam setelah acara. Ditolak di gate? Ajukan klaim dengan foto dari sana, lalu tim Lummy yang memutuskan.`
                 )}</span>
           </div>
         </div>
@@ -344,7 +344,7 @@ function CheckoutInner() {
             </p>
           )}
           <p className="flex items-center gap-1.5 text-xs text-secondary-green-dark justify-center">
-            <ShieldCheck className="w-3.5 h-3.5" /> {t("Protected by Lummy escrow", "Dijamin escrow Lummy")}
+            <ShieldCheck className="w-3.5 h-3.5" /> {t("Your money is held until the show is over", "Uangmu ditahan sampai acara selesai")}
           </p>
           {usdc ? (
             // A demo account is told above the greyed-out button instead.
@@ -384,8 +384,8 @@ function CheckoutInner() {
           ) : account ? (
             <p data-simulated-payment className="text-[11px] text-neutral-gray text-center -mt-2">
               {t(
-                "Simulated payment: no money moves yet. The order and its escrow rules are saved to your account.",
-                "Pembayaran simulasi: belum ada uang yang berpindah. Pesanan dan aturan escrow-nya tersimpan di akunmu."
+                "Simulated payment: no money moves yet. The order and its rules are saved to your account.",
+                "Pembayaran simulasi: belum ada uang yang berpindah. Pesanan dan aturannya tersimpan di akunmu."
               )}
             </p>
           ) : (
@@ -417,7 +417,7 @@ function CheckoutInner() {
               ? t("Holding your seats and creating the QRIS code.", "Menahan kursimu dan membuat kode QRIS.")
               : account
               ? t("Saving your order.", "Menyimpan pesananmu.")
-              : t("Securing your money in escrow.", "Mengamankan dana kamu di escrow.")}
+              : t("Holding your money.", "Menahan dana kamu.")}
           </p>
         </div>
       </Modal>
@@ -473,7 +473,7 @@ function CheckoutInner() {
               // About as long as Xendit's simulator and webhook take for an account.
               await new Promise((r) => setTimeout(r, 1200));
               const id = buy(listing, event, tier, qty, user?.id ?? "u-buyer");
-              toast.success(t("Payment received (test mode). Your order is saved, and its escrow rules are real.", "Pembayaran (mode uji) diterima. Pesananmu tersimpan, dan aturan escrow-nya sungguhan."));
+              toast.success(t("Payment received (test mode). Your order is saved, and its rules are real.", "Pembayaran (mode uji) diterima. Pesananmu tersimpan, dan aturannya sungguhan."));
               router.push(`/tickets/${id}`);
             }}
             onClose={() => setSamplePay(false)}
@@ -489,8 +489,8 @@ function CheckoutInner() {
             onPaid={(orderId, testMode) => {
               toast.success(
                 testMode
-                  ? t("Payment received (test mode). Your order is saved, and its escrow rules are real.", "Pembayaran (mode uji) diterima. Pesananmu tersimpan, dan aturan escrow-nya sungguhan.")
-                  : t("Payment received. Your money is now in escrow.", "Pembayaran diterima. Dana kamu sekarang di escrow.")
+                  ? t("Payment received (test mode). Your order is saved, and its rules are real.", "Pembayaran (mode uji) diterima. Pesananmu tersimpan, dan aturannya sungguhan.")
+                  : t("Payment received. Your money is now held.", "Pembayaran diterima. Dana kamu sekarang ditahan.")
               );
               router.push(`/tickets/${orderId}`);
               router.refresh();

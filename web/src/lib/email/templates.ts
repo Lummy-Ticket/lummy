@@ -190,7 +190,7 @@ export function orderPaid(o: OrderFacts): Rendered {
     heading: { id: "Pembayaranmu sudah kami terima", en: "We have your payment" },
     lines: [
       {
-        id: `Pesananmu untuk ${o.eventTitle} tercatat. Uangnya ditahan di escrow Lummy, dan baru diteruskan ke penjual setelah acaranya selesai dan masa klaim lewat tanpa masalah.`,
+        id: `Pesananmu untuk ${o.eventTitle} tercatat. Uangnya ditahan, dan baru diteruskan ke penjual setelah acaranya selesai dan masa klaim lewat tanpa masalah.`,
         en: `Your order for ${o.eventTitle} is in. The money is held in Lummy's escrow and goes to the seller only after the show, once the claim window passes without a problem.`,
       },
       { id: "Rincian pesanan dan tiketmu ada di halaman pesanan.", en: "Your order and your ticket are on the order page." },
@@ -219,7 +219,7 @@ export function orderSold(o: OrderFacts): Rendered {
     heading: { id: "Tiketmu terjual", en: "Your ticket sold" },
     lines: [
       {
-        id: `Tiketmu untuk ${o.eventTitle} terjual. Uangnya ditahan di escrow Lummy, dan baru diteruskan ke kamu setelah acaranya selesai dan masa klaim lewat tanpa masalah.`,
+        id: `Tiketmu untuk ${o.eventTitle} terjual. Uangnya ditahan, dan baru diteruskan ke kamu setelah acaranya selesai dan masa klaim lewat tanpa masalah.`,
         en: `Your ticket for ${o.eventTitle} sold. The money is held in Lummy's escrow and goes to you only after the show, once the claim window passes without a problem.`,
       },
       ...(FEATURES.payouts
@@ -277,7 +277,7 @@ export function claimReceipt(o: OrderFacts, reason: DisputeReason): Rendered {
     heading: { id: "Klaimmu sudah kami terima", en: "We have your claim" },
     lines: [
       {
-        id: `Klaimmu untuk ${o.eventTitle} sudah masuk: ${r.id.toLowerCase()}. Uangnya tetap ditahan di escrow selama klaim berjalan.`,
+        id: `Klaimmu untuk ${o.eventTitle} sudah masuk: ${r.id.toLowerCase()}. Uangnya tetap ditahan selama klaim berjalan.`,
         en: `Your claim for ${o.eventTitle} is in: ${r.en.toLowerCase()}. The money stays in escrow while it is open.`,
       },
       {

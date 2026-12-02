@@ -91,7 +91,7 @@ export default function TicketsPage() {
           <span className="w-16 h-16 rounded-2xl bg-secondary-blue-soft text-lummy-500 grid place-items-center">
             <Ticket className="w-8 h-8" />
           </span>
-          <p className="text-neutral-gray">{t("No tickets yet. Browse events and buy one that escrow protects.", "Belum ada tiket. Jelajah event dan beli yang dijaga escrow.")}</p>
+          <p className="text-neutral-gray">{t("No tickets yet. Browse events and buy one, with your money held until the show.", "Belum ada tiket. Jelajah event dan beli yang dijaga Lummy.")}</p>
           <Button.PrimaryLink href="/events">{t("Browse events", "Jelajah event")}</Button.PrimaryLink>
         </div>
       ) : (

@@ -67,7 +67,7 @@ function describe(e: ChainHistoryEvent, when: (unix: number) => string, money: (
     case "Funded":
       return {
         dot: DOT.step,
-        title: { en: "The buyer's money is locked in escrow", id: "Uang pembeli dikunci di escrow" },
+        title: { en: "The buyer's money is held", id: "Uang pembeli ditahan" },
         detail: {
           en: `${amount}. Only this buyer or this seller can ever receive it.`,
           id: `${amount}. Hanya pembeli atau penjual transaksi ini yang bisa menerimanya.`,
@@ -178,7 +178,7 @@ export function EscrowTimeline({ history, live }: { history: ChainHistory; live?
 
   return (
     <div>
-      <div className="text-xs text-neutral-gray">{ledger ? t("Public record", "Catatan publik") : t("Escrow history", "Riwayat escrow")}</div>
+      <div className="text-xs text-neutral-gray">{ledger ? t("Public record", "Catatan publik") : t("Money history", "Riwayat dana")}</div>
       <p className="text-xs text-neutral-gray mt-0.5 mb-3">
         {ledger
           ? t(

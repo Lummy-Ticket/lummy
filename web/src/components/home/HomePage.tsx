@@ -72,7 +72,7 @@ type CompareRow = { dmEn: string; dmId: string; luEn: string; luId: string };
 const COMPARE: CompareRow[] = [
   {
     dmEn: "You transfer to a stranger's bank account", dmId: "Transfer ke rekening orang asing",
-    luEn: "Your money waits in escrow until the show is over", luId: "Uangmu ditahan escrow sampai acara selesai",
+    luEn: "Your money is held until the show is over", luId: "Uangmu ditahan sampai acara selesai",
   },
   {
     dmEn: "The same PDF can be sold to five people", dmId: "PDF yang sama bisa dijual ke lima orang",
@@ -94,7 +94,7 @@ const COMPARE: CompareRow[] = [
 const COMPARE_SELL: CompareRow[] = [
   {
     dmEn: "The buyer sends a fake transfer screenshot", dmId: "Pembeli kirim bukti transfer palsu",
-    luEn: "Your ticket file goes out only after the payment is in escrow", luId: "File tiketmu baru terkirim setelah pembayarannya masuk escrow",
+    luEn: "Your ticket file goes out only after the payment is in", luId: "File tiketmu baru terkirim setelah pembayarannya masuk",
   },
   {
     dmEn: "Haggling and the same questions, one chat at a time", dmId: "Ditawar dan ditanya hal yang sama, satu per satu",
