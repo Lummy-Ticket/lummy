@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { SelectMenu } from "@/components/ui/select-menu";
 import { PriceFilter } from "@/components/events/PriceFilter";
 import type { EventItem } from "@/lib/mock";
-import { matchesSearch, realShowsFirst, useCatalogue, useEventText } from "@/lib/catalogue";
+import { matchesSearch, publicShows, realShowsFirst, useCatalogue, useEventText } from "@/lib/catalogue";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { useT, useFormatters, useCategoryLabel } from "@/lib/i18n";
 
@@ -37,8 +37,8 @@ function catalogueView(onSale: EventItem[]) {
 }
 
 function EventsInner() {
-  const { events: onSale } = useCatalogue();
-  const { events, categories, cities, PRICE_MIN, PRICE_MAX } = useMemo(() => catalogueView(onSale), [onSale]);
+  const { events: all } = useCatalogue();
+  const { events, categories, cities, PRICE_MIN, PRICE_MAX } = useMemo(() => catalogueView(publicShows(all)), [all]);
   const t = useT();
   const { formatEventDate } = useFormatters();
   const categoryLabel = useCategoryLabel();

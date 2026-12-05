@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useRef, useState } from "react";
+import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
@@ -18,7 +18,7 @@ import { SAMPLE_SIGNALS, type SampleTicket } from "@/lib/listings/rules";
 import { FILL_BY, ListingError, checkTicketFile, createListing, fillFromTicket, useTicketFill, useTicketReader, type TicketFill } from "@/lib/listings/client";
 import { factDiffs, formatName, isDuplicate, isPastDay, MIN_HOLDER_CHARS, reasonText, reviewReasons, toListingChecks, type TicketCheck } from "@/lib/tickets/checks";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { useCatalogue } from "@/lib/catalogue";
+import { publicShows, useCatalogue } from "@/lib/catalogue";
 import { FEATURES } from "@/lib/features";
 import { useAccessGuard } from "@/lib/access";
 import { PageGate } from "@/components/layout/PageGate";
@@ -135,7 +135,7 @@ function SellForm() {
   const [fileName, setFileName] = useState<string | null>(null);
   // A file a sample persona chose itself, as opposed to a sample picked below: either way only simulated.
   const [uploaded, setUploaded] = useState(false);
-  const events = catalogue.events;
+  const events = useMemo(() => publicShows(catalogue.events), [catalogue.events]);
 
   const [step, setStep] = useState(0);
   const [sample, setSample] = useState<SampleTicket>("good");

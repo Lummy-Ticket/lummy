@@ -7,6 +7,7 @@ import { EVENT_DURATION_H } from "@/lib/mock/escrow";
 import type { DisputeReason, Remedy } from "@/lib/mock/types";
 import type { Database } from "@/lib/supabase/types";
 import { queueEmails, type Mail } from "./send";
+import { followersToTell } from "./test-accounts";
 import { claimReceipt, claimToSeller, listingReviewed, orderPaid, orderSold, payoutChanged, ruling, showCancelled, showRequestDecided, ticketsListed, type OrderFacts, type Rendered } from "./templates";
 
 if (typeof window !== "undefined") throw new Error("lib/email/notify hanya boleh dipakai di server");
@@ -237,8 +238,10 @@ export function notifyListingLive(admin: Admin, listingId: string, deadline: num
       quantity: listing.quantity,
       askPrice: Number(listing.ask_price),
     });
-    const to = await addressesOf(admin, people);
-    return people.flatMap((id) => mail(to.get(id) ?? null, "tickets-listed", listing.id, letter));
+    const to = await addressesOf(admin, listing.seller_id ? [...people, listing.seller_id] : people);
+    // A demo or check account's listing (the nightly deep check lists on real shows) reaches only
+    // accounts like it, never a real follower.
+    return followersToTell(listing.seller_id, people, to).flatMap((id) => mail(to.get(id) ?? null, "tickets-listed", listing.id, letter));
   }, deadline);
 }
 

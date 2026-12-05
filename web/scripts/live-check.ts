@@ -11,6 +11,8 @@ import { PENALTY_NOTE, penaltyNoteFor } from "../src/lib/mock/escrow";
 import { FEE_LABEL, launchFee, platformFee } from "../src/lib/mock/util";
 import { goNoGo, type GoNoGoOrder } from "../src/lib/admin/metrics";
 import { FEEDBACK_BAD_LINK, FEEDBACK_INCOMPLETE, feedbackOf } from "../src/lib/feedback";
+import { followersToTell, isTestAddress } from "../src/lib/email/test-accounts";
+import { isCheckShow, publicShows } from "../src/lib/catalogue";
 import { CAP_PCT, SEED_LISTINGS, capOf, seedEvents } from "../src/lib/mock/seed";
 import { inPriceBand, priceBand } from "../src/lib/listings/rules";
 import { moneyIsReal, moneyNow, paidListingAllowed, unpaidOrderAllowed } from "../src/lib/orders/unpaid";
@@ -143,6 +145,35 @@ check(
   const link = feedbackOf({ ...full, recording: "javascript:alert(1)" });
   check("feedback: a recording link must be https", !link.ok && link.error === FEEDBACK_BAD_LINK);
   check("feedback: nothing at all is incomplete", !feedbackOf(null).ok && !feedbackOf({}).ok);
+}
+
+// The nightly deep check lists on real shows during the beta: a test account's listing reaches only
+// test accounts, and the checks' own shows stay off the public lists.
+{
+  const to = new Map<string, string | null>([
+    ["real-seller", "budi@gmail.com"],
+    ["check-seller", "deep-20261206-seller@example.com"],
+    ["demo-seller", "maya@demo.lummy.id"],
+    ["fan", "sari@yahoo.co.id"],
+    ["check-fan", "email-check-1-follower@example.com"],
+    ["unknown", null],
+  ]);
+  const people = ["fan", "check-fan", "unknown"];
+  check("alerts: a real seller's listing reaches every follower", followersToTell("real-seller", people, to).join() === "fan,check-fan,unknown");
+  check(
+    "alerts: a check or demo account's listing reaches only test accounts",
+    followersToTell("check-seller", people, to).join() === "check-fan" && followersToTell("demo-seller", people, to).join() === "check-fan"
+  );
+  check("alerts: a seller whose address is unknown counts as a person", followersToTell("unknown", people, to).join() === "fan,check-fan,unknown");
+  check(
+    "test addresses: example domains and demo personas, not lookalikes",
+    isTestAddress("A@Example.com ") && isTestAddress("x@sub.example.org") && isTestAddress("raka@demo.lummy.id") && !isTestAddress("me@example.co.id") && !isTestAddress("team@lummy.id")
+  );
+  const shows = [{ id: "ev-zz-pay" }, { id: "ev-westlife-jakarta" }, { id: "ev-zzz-real" }] as Parameters<typeof publicShows>[0];
+  check(
+    "catalogue: the checks' own shows (ev-zz-) stay off the public lists",
+    publicShows(shows).map((e) => e.id).join() === "ev-westlife-jakarta,ev-zzz-real" && isCheckShow({ id: "ev-zz-mail" })
+  );
 }
 
 // The payout account changes only with a sign-in made in the last minutes (audit M7): a session

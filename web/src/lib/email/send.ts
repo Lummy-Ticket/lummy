@@ -12,6 +12,7 @@ import { after } from "next/server";
 import { createTransport } from "nodemailer";
 import { FEATURES } from "@/lib/features";
 import { isDemoEmail } from "@/lib/supabase/demo";
+import { RESERVED } from "./test-accounts";
 
 if (typeof window !== "undefined") throw new Error("lib/email/send hanya boleh dipakai di server");
 
@@ -122,8 +123,6 @@ export async function sendTestEmail(to: string): Promise<{ ok: true; messageId: 
   }
 }
 
-/** The domains kept for examples (RFC 2606). The checks make their accounts there. */
-const RESERVED = /@(?:[\w-]+\.)*example\.(?:com|net|org)$/i;
 const ADDRESS = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
 
 /**

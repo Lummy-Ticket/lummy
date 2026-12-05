@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ChevronRight, X, Check } from "lucide-react";
@@ -9,7 +10,7 @@ import { Hero } from "@/components/home/Hero";
 import { TicketBand } from "@/components/ui/ticket-band";
 import { useT, useFormatters, useActiveLang, EVENT_TZ } from "@/lib/i18n";
 import { DISPUTE_WINDOW_H, PENALTY_NOTE, SELLER_PENALTY_PCT, type EventItem } from "@/lib/mock";
-import { popularEvents, realShowsFirst, useCatalogue, useEventText } from "@/lib/catalogue";
+import { popularEvents, publicShows, realShowsFirst, useCatalogue, useEventText } from "@/lib/catalogue";
 
 function SectionHead({ title, href }: { title: string; href?: string }) {
   const t = useT();
@@ -147,7 +148,8 @@ export default function HomePage() {
   const t = useT();
   const { formatEventDate } = useFormatters();
   const text = useEventText();
-  const { events: all } = useCatalogue();
+  const { events: catalogue } = useCatalogue();
+  const all = useMemo(() => publicShows(catalogue), [catalogue]);
   const featured = popularEvents(all);
   const upcoming = all.filter((e) => !featured.includes(e)).sort(realShowsFirst);
   const quickCats = Array.from(new Set(all.map((e) => e.category)));

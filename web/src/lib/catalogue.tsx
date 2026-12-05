@@ -72,6 +72,16 @@ export function useEventText() {
   }, [lang]);
 }
 
+/**
+ * A show the database checks make for a run and delete after it (ids ev-zz-..., scripts/*-check).
+ * Since the nightly deep check runs during the beta, such a show stays off every public list (home,
+ * the events page, search, the Sell page and its sample ticket); its own page, the gate and Admin
+ * still find it, which is where the checks go.
+ */
+export const isCheckShow = (e: Pick<EventItem, "id">) => e.id.startsWith("ev-zz-");
+/** The shows a visitor can browse: the catalogue without the checks' own. */
+export const publicShows = (events: EventItem[]) => events.filter((e) => !isCheckShow(e));
+
 /** Soonest first. */
 export const realShowsFirst = (a: EventItem, b: EventItem) => a.dateISO.localeCompare(b.dateISO);
 

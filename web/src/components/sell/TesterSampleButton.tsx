@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { QRCodeCanvas } from "qrcode.react";
 import { Download, Loader2 } from "lucide-react";
-import { useCatalogue } from "@/lib/catalogue";
+import { publicShows, useCatalogue } from "@/lib/catalogue";
 import { useT, useFormatters } from "@/lib/i18n";
 import { priceBand } from "@/lib/listings/rules";
 import { capOf } from "@/lib/mock";
@@ -31,7 +31,7 @@ export function TesterSampleButton({ onMade }: { onMade: (made: MadeSample) => v
 
   const start = () => {
     const now = Date.now();
-    const shows = catalogue.events.filter(
+    const shows = publicShows(catalogue.events).filter(
       (e) => Date.parse(e.dateISO) > now + 2 * DAY && e.transferPolicy !== "no_resale" && e.tiers.length > 0
     );
     if (!shows.length) {
@@ -101,7 +101,13 @@ export function TesterSampleButton({ onMade }: { onMade: (made: MadeSample) => v
         {t("Download a sample ticket", "Unduh tiket contoh")}
       </button>
       {made && (
-        <p data-tester-sample-made className="mt-2 text-sm text-neutral-gray">
+        <p
+          data-tester-sample-made
+          data-show={made.ticket.show.id}
+          data-tier={made.ticket.tier.id}
+          data-holder-name={made.ticket.name}
+          className="mt-2 text-sm text-neutral-gray"
+        >
           {t(
             `Downloaded ${made.file}: ${made.ticket.show.title}, ${made.ticket.tier.name}. Holder's name: ${made.ticket.name} (filled in when you upload it). Price: up to ${formatIDR(made.max)}.`,
             `Terunduh ${made.file}: ${made.ticket.show.title}, ${made.ticket.tier.name}. Nama pemesan: ${made.ticket.name} (terisi sendiri saat kamu unggah). Harga: maksimal ${formatIDR(made.max)}.`
