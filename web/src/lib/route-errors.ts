@@ -139,6 +139,9 @@ const EXACT: Record<string, string> = {
   "acara ini dibatalkan, gate-nya tutup": "this show was cancelled, so its gate is closed",
   "pesanan tidak dikenal": "unknown order",
   "kode kosong atau terlalu panjang": "the code is empty or too long",
+  // The testers' feedback form (api/feedback, lib/feedback)
+  "jawaban belum lengkap: isi semua pertanyaan bertanda bintang": "the answers are not complete: fill in every question marked with a star",
+  "link rekaman harus diawali https://": "the recording link must start with https://",
   // The payout account (api/profile/payout)
   "permintaan ini bukan dari halaman Lummy": "this request did not come from a Lummy page",
   "bank tidak dikenal": "unknown bank",

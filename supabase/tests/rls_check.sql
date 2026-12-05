@@ -140,6 +140,10 @@ select pg_temp.probe('anon', null, 'anon: spend an account''s attempts', $q$sele
 -- The record of staff opening personal files is the server's alone (audit M8): nobody reads it or
 -- writes a row of their own.
 select pg_temp.probe('authenticated', '44444444-4444-4444-4444-444444444444', 'admin: read file_access through the API', 'select count(*)::text from public.file_access', 'DENIED');
+-- A tester's feedback (/masukan) is written and read by the server only.
+select pg_temp.probe('anon', null, 'anon: read beta feedback', 'select count(*)::text from public.beta_feedback', 'DENIED');
+select pg_temp.probe('authenticated', '11111111-1111-1111-1111-111111111111', 'buyer: write own feedback directly', $q$insert into public.beta_feedback (account_id, answers) values ('11111111-1111-1111-1111-111111111111', '{}'::jsonb) returning account_id$q$, 'DENIED');
+select pg_temp.probe('authenticated', '44444444-4444-4444-4444-444444444444', 'admin: read beta feedback through the API', 'select count(*)::text from public.beta_feedback', 'DENIED');
 select pg_temp.probe('authenticated', '11111111-1111-1111-1111-111111111111', 'buyer: write a file opening', $q$insert into public.file_access (staff_id, kind, ref) values ('11111111-1111-1111-1111-111111111111', 'ticket_pdf', 'listing:x') returning id::text$q$, 'DENIED');
 select pg_temp.probe('authenticated', '33333333-3333-3333-3333-333333333333', 'stranger: spend another account''s attempts', $q$select public.take_attempt('11111111-1111-1111-1111-111111111111', 'ai_fill', 99, 600)::text$q$, 'DENIED');
 -- And as the server: with a limit of two, two attempts get through and the third does not.

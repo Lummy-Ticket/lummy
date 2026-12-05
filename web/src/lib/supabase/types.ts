@@ -69,6 +69,27 @@ export type Database = {
           },
         ]
       }
+      beta_feedback: {
+        Row: {
+          account_id: string
+          answers: Json
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          answers: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          answers?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       dispute_replies: {
         Row: {
           author_id: string | null

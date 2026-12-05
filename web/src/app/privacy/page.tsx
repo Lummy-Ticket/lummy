@@ -83,6 +83,11 @@ const sections: LegalSection[] = [
         en: "Your account: your email address, and the name, WhatsApp number and payout account if you fill them in on your profile. Sign-in is by an email link, so we never hold a password.",
         id: "Akunmu: alamat email, serta nama, nomor WhatsApp, dan rekening pencairan kalau kamu mengisinya di profil. Masuk lewat link di email, jadi kami tidak pernah menyimpan password.",
       },
+      // beta_feedback (app/masukan): the answers only, no payment details; deleted with the beta's test data.
+      {
+        en: "If you fill in the beta feedback form: your answers, with your account. Only the Lummy team reads them, and they are deleted with the rest of the beta's test data before real money starts. The form asks for no bank or e-wallet number.",
+        id: "Kalau kamu mengisi formulir masukan beta: jawabanmu, bersama akunmu. Hanya tim Lummy yang membacanya, dan jawaban itu dihapus bersama data uji beta lainnya sebelum pembayaran sungguhan dibuka. Formulirnya tidak menanyakan nomor rekening atau e-wallet.",
+      },
       // auth.sessions (Supabase Auth) keeps ip and user_agent per session; nothing here purges it.
       {
         en: "Each time you sign in: the IP address and the browser of that session, kept by our database's sign-in service while the session lasts (signing out ends it). Our hosting and database also log the IP address of each request for a short time.",
@@ -239,7 +244,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title={{ en: "Privacy policy", id: "Kebijakan privasi" }}
-      effective={{ en: "5 Dec 2026", id: "5 Des 2026" }}
+      effective={{ en: "6 Dec 2026", id: "6 Des 2026" }}
       intro={{
         en: "What Lummy Ticket keeps about you, why, who can see it, and when it is deleted. Written to match what the app actually does.",
         id: "Apa yang disimpan Lummy Ticket tentang kamu, untuk apa, siapa yang bisa melihatnya, dan kapan dihapus. Ditulis sesuai yang benar-benar dilakukan aplikasinya.",

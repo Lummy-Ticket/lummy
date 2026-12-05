@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Logo } from "./Logo";
 import { Mail, ShieldCheck } from "lucide-react";
 import { CONTACT_EMAIL } from "@/components/legal/LegalPage";
-import { TEST_MODE, feedbackHref } from "./TestModeNotice";
+import { FEEDBACK_HREF, TEST_MODE } from "./TestModeNotice";
 import { useT } from "@/lib/i18n";
 
 // Only pages that exist. A footer full of "#" links reads as a template.
@@ -60,9 +60,9 @@ export function Footer() {
             <Mail className="w-4 h-4" /> {CONTACT_EMAIL}
           </a>
           {TEST_MODE && (
-            <a href={feedbackHref()} className="text-sm text-primary-navy font-medium w-fit">
+            <Link href={FEEDBACK_HREF} className="text-sm text-primary-navy font-medium w-fit">
               {t("Tried the beta? Tell us what was confusing", "Sudah coba beta? Kasih tahu kami yang membingungkan")}
-            </a>
+            </Link>
           )}
         </div>
         {cols.map((c) => (

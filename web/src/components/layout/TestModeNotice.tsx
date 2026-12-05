@@ -1,15 +1,11 @@
 "use client";
 
-import { CONTACT_EMAIL } from "@/components/legal/LegalPage";
+import Link from "next/link";
 import { useT } from "@/lib/i18n";
 import { FEATURES } from "@/lib/features";
 
-/** Feedback goes to the team inbox, with the page it was sent from (tasks 11.7). */
-export function feedbackHref(page?: string) {
-  const subject = encodeURIComponent("Masukan beta Lummy");
-  const body = page ? `&body=${encodeURIComponent(`Halaman: ${page}\n\n`)}` : "";
-  return `mailto:${CONTACT_EMAIL}?subject=${subject}${body}`;
-}
+/** Feedback goes to the testers' form (app/masukan, Dec 2026), which staff read in Admin, Beta tab. */
+export const FEEDBACK_HREF = "/masukan";
 
 /**
  * On while the site takes test money or shows sample listings (lib/features.ts). The strip is 24px
@@ -36,14 +32,13 @@ export function TestModeNotice() {
           {t("Beta: payments run in test mode, so no real money moves.", "Beta: pembayaran masih mode uji, belum ada uang sungguhan.")}
         </span>
       </span>
-      <a
+      <Link
         data-feedback
-        href={feedbackHref()}
-        onClick={(e) => { e.currentTarget.href = feedbackHref(window.location.href); }}
+        href={FEEDBACK_HREF}
         className="shrink-0 self-stretch inline-flex items-center underline underline-offset-2 text-white hover:opacity-80"
       >
         {t("Feedback", "Kasih masukan")}
-      </a>
+      </Link>
     </div>
   );
 }

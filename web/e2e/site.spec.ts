@@ -1,10 +1,23 @@
-import { expect, test } from "./support";
+import { expect, persona, test } from "./support";
 
 // What a browser gets from lummy.id before any page logic: the headers that keep it from being
 // framed or sniffed, the files crawlers and tabs ask for, the AI route's answer to a stranger, and
 // links that lead somewhere.
 
 test.describe("site", { tag: "@smoke" }, () => {
+  test("the beta strip's Feedback opens the testers' form, which a sample persona is asked to sign in for", async ({ page }) => {
+    await persona(page, "buyer");
+    await page.goto("/");
+    const feedback = page.locator("[data-feedback]");
+    test.skip((await feedback.count()) === 0, "the beta strip is gone once real money starts");
+    await feedback.click();
+    await expect(page).toHaveURL(/\/masukan$/);
+    const main = page.locator("#main");
+    await expect(main.getByRole("link", { name: /^(Sign in with your email|Masuk dengan email)$/ })).toHaveAttribute("href", "/login?next=/masukan");
+    // The answers are kept per account, so a sample persona gets no form to fill in.
+    await expect(main.locator("form")).toHaveCount(0);
+  });
+
   test("every page is sent with the security headers", async ({ request }) => {
     for (const path of ["/", "/events", "/login", "/how-it-works"]) {
       const h = (await request.get(path)).headers();

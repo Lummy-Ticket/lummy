@@ -10,6 +10,7 @@ import { FEATURES } from "../src/lib/features";
 import { PENALTY_NOTE, penaltyNoteFor } from "../src/lib/mock/escrow";
 import { FEE_LABEL, launchFee, platformFee } from "../src/lib/mock/util";
 import { goNoGo, type GoNoGoOrder } from "../src/lib/admin/metrics";
+import { FEEDBACK_BAD_LINK, FEEDBACK_INCOMPLETE, feedbackOf } from "../src/lib/feedback";
 import { CAP_PCT, SEED_LISTINGS, capOf, seedEvents } from "../src/lib/mock/seed";
 import { inPriceBand, priceBand } from "../src/lib/listings/rules";
 import { moneyIsReal, moneyNow, paidListingAllowed, unpaidOrderAllowed } from "../src/lib/orders/unpaid";
@@ -121,6 +122,27 @@ check(
     (id) => id === "demo"
   );
   check("go/no-go: two real orders paid out count, nothing else", g.done === 2 && g.open === 1 && g.refunded === 1 && g.testDone === 1 && g.target === 10, JSON.stringify(g));
+}
+
+// The testers' feedback form (/masukan) keeps only known answers, asks for every starred one, takes
+// only an https link for the recording, and never carries a payment detail.
+{
+  const full = {
+    role: "buyer", device: "iPhone 13, Safari", easeSignIn: 4, easeTask: 5, confusing: "", problems: "", trust: 4, trustWhy: "",
+    channels: ["x", "x", "whatsapp", "made-up"], scammed: "almost", wouldUse: "yes", wouldUseWhy: "", fee: "fair", recording: "", interview: true,
+    bank: "BCA", number: "1234567890",
+  };
+  const ok = feedbackOf(full);
+  check(
+    "feedback: a full answer is kept, channels without repeats or unknowns, and nothing it was not asked",
+    ok.ok && ok.answers.channels.join(",") === "x,whatsapp" && !("bank" in ok.answers) && !("number" in ok.answers),
+    JSON.stringify(ok)
+  );
+  const missing = feedbackOf({ ...full, trust: 6 });
+  check("feedback: a score outside 1 to 5 is incomplete", !missing.ok && missing.error === FEEDBACK_INCOMPLETE);
+  const link = feedbackOf({ ...full, recording: "javascript:alert(1)" });
+  check("feedback: a recording link must be https", !link.ok && link.error === FEEDBACK_BAD_LINK);
+  check("feedback: nothing at all is incomplete", !feedbackOf(null).ok && !feedbackOf({}).ok);
 }
 
 // The payout account changes only with a sign-in made in the last minutes (audit M7): a session

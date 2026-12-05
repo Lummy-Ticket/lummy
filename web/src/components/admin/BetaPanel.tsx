@@ -4,9 +4,10 @@
 // from /api/admin/metrics. Read at the weekly meeting; nothing here tracks a visitor.
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Flag, Loader2, Mail } from "lucide-react";
+import { Flag, Loader2, Mail, MessageSquareText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { BetaMetrics, GoNoGo, MetricRow } from "@/lib/admin/metrics";
+import { CHANNELS, FEE_VIEW, ROLES, SCAMMED, WOULD_USE, type FeedbackEntry } from "@/lib/feedback";
 import { FEATURES } from "@/lib/features";
 import { useT } from "@/lib/i18n";
 import { useUser } from "@/lib/mock";
@@ -95,6 +96,82 @@ function GoNoGoCard({ g }: { g: GoNoGo }) {
   );
 }
 
+/** The testers' answers to /masukan (api/admin/feedback): averages first, then each tester's. */
+function FeedbackList() {
+  const t = useT();
+  const [entries, setEntries] = useState<FeedbackEntry[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch("/api/admin/feedback", { signal: ctrl.signal })
+      .then(async (r) => {
+        const body = await r.json();
+        if (!r.ok) throw new Error(body.error ?? `HTTP ${r.status}`);
+        return (body.entries ?? []) as FeedbackEntry[];
+      })
+      .then(
+        (e) => !ctrl.signal.aborted && setEntries(e),
+        (e) => !ctrl.signal.aborted && setError(e instanceof Error ? e.message : String(e))
+      );
+    return () => ctrl.abort();
+  }, []);
+  const label = <T extends string>(list: readonly { value: T; en: string; id: string }[], v: T) => {
+    const o = list.find((x) => x.value === v);
+    return o ? t(o.en, o.id) : v;
+  };
+  const avg = (k: "easeSignIn" | "easeTask" | "trust") =>
+    entries && entries.length ? (entries.reduce((a, e) => a + e.answers[k], 0) / entries.length).toFixed(1) : "-";
+  const count = <K extends "wouldUse" | "fee">(k: K, v: string) => (entries ?? []).filter((e) => e.answers[k] === v).length;
+  return (
+    <div data-beta-feedback className="bg-neutral-white rounded-3xl border border-neutral-light-gray-1 p-5 mt-4">
+      <div className="font-semibold text-neutral-black flex items-center gap-2">
+        <MessageSquareText className="w-4 h-4 text-primary-navy" /> {t("Testers' feedback", "Masukan tester")}
+        {entries && <span className="text-neutral-gray font-normal text-sm">({entries.length})</span>}
+      </div>
+      {error && <p className="text-sm text-secondary-pink-dark mt-2">{error}</p>}
+      {!entries && !error && <p className="text-sm text-neutral-gray mt-2 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {t("Loading...", "Memuat...")}</p>}
+      {entries && entries.length === 0 && (
+        <p className="text-sm text-neutral-gray mt-2">{t("No answers yet. Testers fill in lummy.id/masukan.", "Belum ada jawaban. Tester mengisi lummy.id/masukan.")}</p>
+      )}
+      {entries && entries.length > 0 && (
+        <>
+          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-neutral-black tabular-nums">
+            <span>{t(`Sign-in ease ${avg("easeSignIn")}/5`, `Mudah masuk ${avg("easeSignIn")}/5`)}</span>
+            <span>{t(`List or buy ${avg("easeTask")}/5`, `Pasang atau beli ${avg("easeTask")}/5`)}</span>
+            <span>{t(`Trust ${avg("trust")}/5`, `Yakin aman ${avg("trust")}/5`)}</span>
+            <span>{t(`Would use: ${count("wouldUse", "yes")} yes, ${count("wouldUse", "maybe")} maybe, ${count("wouldUse", "no")} no`, `Akan pakai: ${count("wouldUse", "yes")} ya, ${count("wouldUse", "maybe")} mungkin, ${count("wouldUse", "no")} tidak`)}</span>
+            <span>{t(`Fee: ${count("fee", "fair")} fair, ${count("fee", "high")} a bit high, ${count("fee", "too_high")} too high`, `Fee: ${count("fee", "fair")} wajar, ${count("fee", "high")} agak mahal, ${count("fee", "too_high")} terlalu mahal`)}</span>
+          </div>
+          <div className="mt-3 flex flex-col divide-y divide-neutral-light-gray-1">
+            {entries.map((e) => (
+              <details key={e.email + e.updatedAt} className="py-2">
+                <summary className="cursor-pointer text-sm text-neutral-black">
+                  <span className="font-medium">{e.name || e.email}</span>
+                  <span className="text-neutral-gray"> · {label(ROLES, e.answers.role)} · {new Date(e.updatedAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</span>
+                </summary>
+                <dl className="mt-2 grid grid-cols-[9rem_1fr] gap-x-3 gap-y-1 text-sm">
+                  <dt className="text-neutral-gray">Email</dt><dd>{e.email}</dd>
+                  <dt className="text-neutral-gray">{t("Device", "Perangkat")}</dt><dd>{e.answers.device}</dd>
+                  <dt className="text-neutral-gray">{t("Scores", "Skor")}</dt><dd>{t(`sign-in ${e.answers.easeSignIn}, task ${e.answers.easeTask}, trust ${e.answers.trust}`, `masuk ${e.answers.easeSignIn}, tugas ${e.answers.easeTask}, yakin ${e.answers.trust}`)}</dd>
+                  {e.answers.confusing && (<><dt className="text-neutral-gray">{t("Confusing", "Membingungkan")}</dt><dd className="whitespace-pre-wrap">{e.answers.confusing}</dd></>)}
+                  {e.answers.problems && (<><dt className="text-neutral-gray">{t("Broke or stuck", "Error atau macet")}</dt><dd className="whitespace-pre-wrap">{e.answers.problems}</dd></>)}
+                  {e.answers.trustWhy && (<><dt className="text-neutral-gray">{t("Trust, why", "Yakin, kenapa")}</dt><dd className="whitespace-pre-wrap">{e.answers.trustWhy}</dd></>)}
+                  <dt className="text-neutral-gray">{t("Buys resale on", "Beli resale lewat")}</dt><dd>{e.answers.channels.map((c) => label(CHANNELS, c)).join(", ")}</dd>
+                  <dt className="text-neutral-gray">{t("Scammed before", "Pernah tertipu")}</dt><dd>{label(SCAMMED, e.answers.scammed)}</dd>
+                  <dt className="text-neutral-gray">{t("Would use", "Akan pakai")}</dt><dd>{label(WOULD_USE, e.answers.wouldUse)}{e.answers.wouldUseWhy ? `: ${e.answers.wouldUseWhy}` : ""}</dd>
+                  <dt className="text-neutral-gray">Fee</dt><dd>{label(FEE_VIEW, e.answers.fee)}</dd>
+                  {e.answers.recording && (<><dt className="text-neutral-gray">{t("Recording", "Rekaman")}</dt><dd><a href={e.answers.recording} target="_blank" rel="noreferrer" className="text-primary-navy underline break-all">{e.answers.recording}</a></dd></>)}
+                  <dt className="text-neutral-gray">{t("Chat OK", "Boleh dihubungi")}</dt><dd>{e.answers.interview ? t("Yes", "Ya") : t("No", "Tidak")}</dd>
+                </dl>
+              </details>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 const LABEL: Record<MetricRow["key"], { en: string; id: string }> = {
   accounts: { en: "New accounts", id: "Akun baru" },
   listings: { en: "Listings posted", id: "Listing dipasang" },
@@ -156,6 +233,7 @@ export function BetaPanel() {
         {t("Demo accounts are left out; the team's own accounts count.", "Akun demo tidak dihitung; akun tim ikut terhitung.")}
       </p>
     </div>
+    <FeedbackList />
     <EmailTest />
     </>
   );
