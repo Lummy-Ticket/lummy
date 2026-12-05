@@ -21,6 +21,7 @@
     "tickets:check": "tsx scripts/tickets-check.ts",
     "tickets:inspect": "tsx scripts/tickets-inspect.ts",
     "tickets:clean": "tsx scripts/tickets-clean.ts",
+    "tester:tickets": "tsx scripts/tester-tickets.ts",
     "clean:check": "tsx scripts/clean-check.ts",
     "ai:check": "tsx scripts/ai-check.ts",
     "ai:eval": "tsx scripts/ai-eval.ts",
