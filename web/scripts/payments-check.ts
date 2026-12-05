@@ -30,7 +30,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Browser, type BrowserContext } from "playwright-core";
-import { MATERAI } from "../src/lib/mock/util";
+import { MATERAI, platformFee } from "../src/lib/mock/util";
 import { recheckClosedHolds } from "../src/lib/payments/checkout";
 import { xenditConfig } from "../src/lib/payments/xendit";
 import type { Database } from "../src/lib/supabase/types";
@@ -57,7 +57,8 @@ const L_RATE = "ls-zz-pay-rate"; // for the cap on new holds
 const LISTINGS = [L1, L2, L_BIG, L_RATE];
 const PRICE = 550_000;
 // The e-stamp is charged only once a licensed provider adds it (lib/features.ts), so MATERAI is 0 now.
-const TOTAL = PRICE + Math.max(Math.round(PRICE * 0.05), 25_000) + MATERAI;
+// The fee as the server charges it now: waived while FEATURES.serviceFee is off (the beta).
+const TOTAL = PRICE + platformFee(PRICE) + MATERAI;
 
 const results: { name: string; ok: boolean; note?: string }[] = [];
 const check = (name: string, ok: boolean, note?: string) => results.push({ name, ok, note: ok ? undefined : note });
@@ -156,7 +157,7 @@ async function main() {
       await admin.from("listings").insert([
         { id: L1, event_id: EVENT, tier_id: TIER, seller_id: seller, seller_name: "Payments S.", ask_price: PRICE, face_value: 500_000, quantity: 2, splittable: true, status: "active" },
         { id: L2, event_id: EVENT, tier_id: TIER, seller_id: seller, seller_name: "Payments S.", ask_price: PRICE, face_value: 500_000, quantity: 1, splittable: false, status: "active" },
-        { id: L_BIG, event_id: EVENT, tier_id: TIER_VIP, seller_id: seller, seller_name: "Payments S.", ask_price: 9_800_000, face_value: 8_000_000, quantity: 1, splittable: false, status: "active" },
+        { id: L_BIG, event_id: EVENT, tier_id: TIER_VIP, seller_id: seller, seller_name: "Payments S.", ask_price: 10_200_000, face_value: 8_000_000, quantity: 1, splittable: false, status: "active" },
         { id: L_RATE, event_id: EVENT, tier_id: TIER, seller_id: seller, seller_name: "Payments S.", ask_price: PRICE, face_value: 500_000, quantity: 1, splittable: false, status: "active" },
       ]),
     ];
@@ -279,6 +280,7 @@ async function main() {
     // --- A hold past its time, still open at Xendit: the page reading it shuts it and gives the seat back.
     const third = await api(buyerCtx, "POST", "/api/payments", { listingId: L1, quantity: 1 });
     const p3 = String(third.body.id ?? "");
+    check("a third hold opens on L1", third.status === 200 && !!p3, JSON.stringify(third));
     await ageHold(p3);
     // The server reads Xendit at most every 10 seconds per hold, and a webhook landing just now, or
     // a slow cancel at Xendit, can take one of those rounds. Ask again the way the page does.

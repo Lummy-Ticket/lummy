@@ -249,7 +249,8 @@ async function main() {
       "it says the sale amount, not what the buyer paid in total, that no real money moves yet, and that the file is not handed over",
       !!sold1 &&
         sold1.text.includes(`Rp${PRICE.toLocaleString("id-ID")}`) &&
-        !sold1.text.includes(`Rp${TOTAL.toLocaleString("id-ID")}`) &&
+        // With the fee waived (the beta) the buyer's total is the sale amount itself.
+        (TOTAL === PRICE || !sold1.text.includes(`Rp${TOTAL.toLocaleString("id-ID")}`)) &&
         sold1.text.includes("no real money moves yet") &&
         sold1.text.includes("file tiketmu tidak diserahkan"),
       sold1?.text.slice(0, 700)
