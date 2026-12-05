@@ -8,6 +8,7 @@
  */
 import { FEATURES } from "../src/lib/features";
 import { PENALTY_NOTE, penaltyNoteFor } from "../src/lib/mock/escrow";
+import { FEE_LABEL, launchFee, platformFee } from "../src/lib/mock/util";
 import { CAP_PCT, SEED_LISTINGS, capOf, seedEvents } from "../src/lib/mock/seed";
 import { inPriceBand, priceBand } from "../src/lib/listings/rules";
 import { moneyIsReal, moneyNow, paidListingAllowed, unpaidOrderAllowed } from "../src/lib/orders/unpaid";
@@ -97,6 +98,14 @@ const nflying = shows.find((e) => e.id === "ev-nflying-jakarta");
 check("N.Flying's Jakarta show is held at face value, as Karalas Live's terms say", capOf(nflying) === 100, String(nflying?.capPct));
 const over = SEED_LISTINGS.filter((l) => !inPriceBand(l.askPrice, l.faceValue, capOf(shows.find((e) => e.id === l.eventId))));
 check("no seed listing sits outside its show's band", over.length === 0, over.map((l) => l.id).join(", "));
+
+// The service fee: 5%, at least Rp25,000 once charged; nothing while the beta waives it, and every
+// breakdown says which.
+check("fee: 5% of the price, at least Rp25,000, once charged", launchFee(1_000_000) === 50_000 && launchFee(200_000) === 25_000);
+check(
+  FEATURES.serviceFee ? "fee: charged, and the breakdown says 5%" : "fee: waived for the beta, and the breakdown says so",
+  FEATURES.serviceFee ? platformFee(1_000_000) === 50_000 && FEE_LABEL.en.includes("5%") : platformFee(1_000_000) === 0 && FEE_LABEL.en.includes("beta") && FEE_LABEL.id.includes("beta")
+);
 
 // The payout account changes only with a sign-in made in the last minutes (audit M7): a session
 // stolen earlier, or refreshed for days, cannot send a seller's money elsewhere.

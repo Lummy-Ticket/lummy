@@ -16,6 +16,8 @@ import { openSignInLink } from "./lib/confirm.mjs";
 
 loadTarget();
 const BASE = process.env.BASE ?? "http://127.0.0.1:3000";
+// The buyer's fee as the server charges it now: waived while FEATURES.serviceFee is off (the beta).
+const FEE_ON = /serviceFee:\s*true/.test(readFileSync(new URL("../src/lib/features.ts", import.meta.url), "utf8"));
 const DEMO_KEY = process.env.DEMO_KEY ?? "";
 const EXEC = process.env.CHROME ?? "/opt/google/chrome/chrome";
 const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -155,7 +157,7 @@ try {
   const [o1] = await orderOf(L1);
   check("pesanan tersimpan untuk akun pembeli dan penjual", o1?.id === orderId && o1.buyer_id === buyer.user.id && o1.seller_id === seller.user.id);
   // No e-stamp is charged until a licensed provider adds one (web/src/lib/features.ts, eStamp).
-  check("harga dan biaya layanan dihitung server, tanpa biaya materai", o1?.amount === 1000000 && o1.fee === 50000 && o1.materai === 0, `${o1?.amount}/${o1?.fee}/${o1?.materai}`);
+  check("harga dan biaya layanan dihitung server, tanpa biaya materai", o1?.amount === 1000000 && o1.fee === (FEE_ON ? 50000 : 0) && o1.materai === 0, `${o1?.amount}/${o1?.fee}/${o1?.materai}`);
   const endsAt = new Date(o1?.event_ends_at).getTime();
   check("jadwal acara jadi awal masa sengketa", endsAt === new Date("2027-01-23T19:00:00+07:00").getTime() + 4 * 3_600_000, o1?.event_ends_at);
   check("dana ditahan", o1?.escrow_status === "Funded");

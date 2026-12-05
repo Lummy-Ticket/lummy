@@ -52,6 +52,9 @@ const sections: LegalSection[] = [
       FEATURES.eStamp
         ? { en: "You pay the ticket price plus a service fee (5%, at least Rp25,000) and the e-stamp duty, all shown before you pay. The ticket price is held; the fee is not.", id: "Kamu membayar harga tiket ditambah biaya layanan (5%, minimal Rp25.000) dan bea e-meterai, semuanya terlihat sebelum bayar. Harga tiket ditahan; biaya layanan tidak." }
         : { en: "You pay the ticket price plus a service fee (5%, at least Rp25,000), both shown before you pay. The ticket price is held; the fee is not.", id: "Kamu membayar harga tiket ditambah biaya layanan (5%, minimal Rp25.000), keduanya terlihat sebelum bayar. Harga tiket ditahan; biaya layanan tidak." },
+      ...(FEATURES.serviceFee
+        ? []
+        : [{ en: "During the beta the service fee is waived: you pay the ticket price only. Orders made after the beta pay the fee above.", id: "Selama beta, biaya layanan digratiskan: kamu cukup membayar harga tiket. Pesanan setelah beta membayar biaya di atas." }]),
       ...(FEATURES.eStamp
         ? []
         : [{ en: "Where the venue checks names, Lummy gives you a draft letter of authorisation with the order's details. The seller signs it on a Rp10,000 stamp and gives it to you with a copy of their ID card. Lummy does not sign it, add an e-stamp or store ID cards yet.", id: "Kalau venue mengecek nama, Lummy memberimu draf surat kuasa berisi data pesanan. Penjual menandatanganinya di atas meterai Rp10.000 dan menyerahkannya kepadamu bersama fotokopi KTP-nya. Lummy belum menandatanganinya, membubuhkan e-meterai, atau menyimpan KTP." }]),
@@ -118,7 +121,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title={{ en: "Terms of use", id: "Syarat dan ketentuan" }}
-      effective={{ en: "7 Nov 2026", id: "7 Nov 2026" }}
+      effective={{ en: "5 Dec 2026", id: "5 Des 2026" }}
       intro={{
         en: "The rules of buying and selling on Lummy Ticket. They are the same rules the app enforces.",
         id: "Aturan jual beli di Lummy Ticket. Isinya sama dengan aturan yang dijalankan aplikasinya.",

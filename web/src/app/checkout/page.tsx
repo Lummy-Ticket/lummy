@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/common/Modal";
 import {
-  getTier, isBuyable, isSaleClosed, platformFee, MATERAI, useOrders, useUser, DISPUTE_WINDOW_H,
+  getTier, isBuyable, isSaleClosed, platformFee, FEE_LABEL, MATERAI, useOrders, useUser, DISPUTE_WINDOW_H,
   needsNameAcknowledgement, resaleAllowed,
 } from "@/lib/mock";
 import { useCatalogue } from "@/lib/catalogue";
@@ -171,7 +171,7 @@ function CheckoutInner() {
             <Lock className="w-4 h-4 text-lummy-500 shrink-0 mt-0.5" />
             <span>
               {t(
-                `Your payment waits in escrow until ${DISPUTE_WINDOW_H} hours after the show. Turned away at the gate? File a claim with a photo from there and the Lummy team decides.`,
+                `Your payment is held until ${DISPUTE_WINDOW_H} hours after the show. Turned away at the gate? File a claim with a photo from there and the Lummy team decides.`,
                 `Pembayaranmu ditahan sampai ${DISPUTE_WINDOW_H} jam setelah acara. Ditolak di gate? Ajukan klaim dengan foto dari sana, lalu tim Lummy yang memutuskan.`
               )}
             </span>
@@ -183,7 +183,7 @@ function CheckoutInner() {
           <h2 className="font-semibold text-lg text-neutral-black">{t("Summary", "Rincian")}</h2>
           <div className="flex flex-col gap-2">
             <Row label={qty > 1 ? t(`Tickets (${qty} × ${money(listing.askPrice)})`, `Tiket (${qty} × ${money(listing.askPrice)})`) : t("Ticket price", "Harga tiket")} value={money(subtotal)} />
-            <Row label={t("Service fee (5%, min. Rp25,000)", "Biaya layanan (5%, min. Rp25.000)")} value={money(fee)} />
+            <Row label={t(FEE_LABEL.en, FEE_LABEL.id)} value={money(fee)} />
             {materai > 0 && <Row label={t("e-stamp + e-signature fee", "e-Meterai + biaya TTE")} value={money(materai)} />}
             <div className="border-t border-dashed border-neutral-light-gray-1 my-1" />
             <Row label={t("Total", "Total")} value={money(total)} bold />

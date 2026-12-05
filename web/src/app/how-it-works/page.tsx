@@ -15,7 +15,7 @@ import { StepTimeline, MiniTrack, TONE_CHIP, type Step } from "@/components/how/
 import { Faq, type FaqItem } from "@/components/how/Faq";
 import { cn } from "@/lib/utils";
 import { useFormatters, useT } from "@/lib/i18n";
-import { CAP_PCT, FLOOR_PCT, DISPUTE_WINDOW_H, LATE_LISTING_H, SELLER_PENALTY_PCT, MATERAI, platformFee } from "@/lib/mock";
+import { CAP_PCT, FLOOR_PCT, DISPUTE_WINDOW_H, LATE_LISTING_H, SELLER_PENALTY_PCT, MATERAI, platformFee, FEE_LABEL } from "@/lib/mock";
 import { FEATURES } from "@/lib/features";
 import { TEST_MODE } from "@/components/layout/TestModeNotice";
 
@@ -480,7 +480,7 @@ export default function HowItWorks() {
       <div className="mt-1 font-semibold text-lg text-neutral-black">{t("CAT 1 · 1 ticket", "CAT 1 · 1 tiket")}</div>
       <div className="mt-4 flex flex-col gap-2">
         <Line label={t("Ticket price", "Harga tiket")} value={formatIDR(PRICE)} />
-        <Line label={t("Service fee (5%, min. Rp25,000)", "Biaya layanan (5%, min. Rp25.000)")} value={formatIDR(fee)} />
+        <Line label={t(FEE_LABEL.en, FEE_LABEL.id)} value={formatIDR(fee)} />
         {MATERAI > 0 && <Line label={t("e-stamp + e-signature", "e-Meterai + TTE")} value={formatIDR(MATERAI)} />}
         <div className="border-t border-neutral-light-gray-1 pt-2 mt-1">
           <Line label={t("You pay", "Kamu bayar")} value={formatIDR(total)} strong />

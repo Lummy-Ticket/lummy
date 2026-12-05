@@ -410,8 +410,8 @@ function ShowsPanel() {
     <div className="flex flex-col gap-4">
       <p className="text-sm text-neutral-gray">
         {t(
-          "When an organiser cancels or moves a show, record it here. Cancelled: its listings close and every order still in escrow is refunded in full, fee included. Postponed: its listings keep selling for the new date, and every order still in escrow moves with it; each buyer may keep the ticket or take the money back. Sellers are not penalised either way.",
-          "Kalau penyelenggara membatalkan atau mengundur acara, catat di sini. Batal: listing-nya ditutup dan semua pesanan yang masih di escrow direfund penuh, termasuk biaya layanan. Diundur: listing-nya tetap dijual untuk tanggal baru, dan semua pesanan yang masih di escrow ikut diundur; tiap pembeli boleh tetap memakai tiketnya atau mengambil dananya kembali. Penjual tidak dikenai penalti di kedua kasus."
+          "When an organiser cancels or moves a show, record it here. Cancelled: its listings close and every order still held is refunded in full, fee included. Postponed: its listings keep selling for the new date, and every order still in escrow moves with it; each buyer may keep the ticket or take the money back. Sellers are not penalised either way.",
+          "Kalau penyelenggara membatalkan atau mengundur acara, catat di sini. Batal: listing-nya ditutup dan semua pesanan yang dananya masih ditahan direfund penuh, termasuk biaya layanan. Diundur: listing-nya tetap dijual untuk tanggal baru, dan semua pesanan yang masih di escrow ikut diundur; tiap pembeli boleh tetap memakai tiketnya atau mengambil dananya kembali. Penjual tidak dikenai penalti di kedua kasus."
         )}
       </p>
       {upcoming.length === 0 && <EmptyQueue text={t("No shows coming up.", "Tidak ada acara mendatang.")} />}
@@ -804,7 +804,7 @@ export default function AdminPage() {
         )
       )}
       {mounted && tab === "claims" && (!account || openClaims) && disputes.length === 0 && (
-        <EmptyQueue text={t("No claims open. Escrow is settling on its own.", "Tidak ada klaim terbuka. Escrow berjalan sendiri.")} />
+        <EmptyQueue text={t("No claims open. Orders settle on their own.", "Tidak ada klaim terbuka. Pesanan cair dengan sendirinya.")} />
       )}
       {mounted && tab === "claims" && disputes.length > 0 && (
         <div>

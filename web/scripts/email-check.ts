@@ -37,6 +37,7 @@ import { createClient } from "@supabase/supabase-js";
 import { chromium, type Browser, type BrowserContext } from "playwright-core";
 import { REQUEST_CATEGORIES } from "../src/lib/events/requests";
 import { deliverable } from "../src/lib/email/send";
+import { MATERAI, platformFee } from "../src/lib/mock/util";
 import type { Database } from "../src/lib/supabase/types";
 import { loadTarget } from "./lib/target-env.mjs";
 import { openSignInLink } from "./lib/confirm.mjs";
@@ -62,7 +63,7 @@ const L1 = "ls-zz-mail-1"; // bought, claimed, ruled
 const L2 = "ls-zz-mail-2"; // bought, still held when the show is cancelled
 const L3 = "ls-zz-mail-3"; // bought by the demo account
 const PRICE = 550_000;
-const TOTAL = PRICE + Math.max(Math.round(PRICE * 0.05), 25_000); // the e-stamp is 0 until a provider adds it
+const TOTAL = PRICE + platformFee(PRICE) + MATERAI;
 
 const results: { name: string; ok: boolean; note?: string }[] = [];
 const check = (name: string, ok: boolean, note?: string) => results.push({ name, ok, note: ok ? undefined : note });
@@ -427,7 +428,7 @@ async function main() {
     check(
       "the buyer hears it: refunded in full, the fee too, with the order's link",
       gone?.to === BUYER_EMAIL && gone.subject === `Acara dibatalkan, uangmu kembali / Show cancelled, your money back: ${TITLE}` &&
-        gone.text.includes(`Direfund: Rp${TOTAL.toLocaleString("id-ID")}`) && gone.text.includes("biaya layanan juga") && linked(gone, `${SITE}/tickets/${id2}`),
+        gone.text.includes(`Direfund: Rp${TOTAL.toLocaleString("id-ID")}`) && gone.text.includes("biaya layanan juga") === TOTAL > PRICE && linked(gone, `${SITE}/tickets/${id2}`),
       gone?.text.slice(0, 500)
     );
     const again = await api(staffCtx, "POST", `/api/events/${EVENT}`, { action: "cancel" });

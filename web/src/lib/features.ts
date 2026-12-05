@@ -30,6 +30,14 @@ export const FEATURES = {
    */
   sellerPenalty: false,
   /**
+   * The buyer's service fee, 5% of the ticket price and at least Rp25,000 (lib/mock/util.ts). Off
+   * for the beta: Zahra's beta plan of 1 Dec 2026 sets the fee at 0% until the public launch
+   * (planned 25 Jan 2027), so testers pay the ticket price only. Off, checkout, How it works and
+   * the terms say the fee is free during the beta, and new orders record a fee of 0. Turn it on for
+   * the launch; orders made before keep the fee they recorded.
+   */
+  serviceFee: false,
+  /**
    * Real sellers. The shows are real (tasks/real-events-2026.md), but every listing on them is a
    * sample until the beta with real accounts, so each show's page says so; a fan who finds one
    * through a search engine must not take them for tickets on sale. Turn it off when real sellers
