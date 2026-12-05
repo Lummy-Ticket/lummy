@@ -35,10 +35,14 @@ export function useAccountOrders(scope: OrderScope | null) {
       else if ("seller" in s) q = q.eq("seller_id", s.seller);
       else if ("id" in s) q = q.eq("id", s.id);
       else q = q.eq("disputed", true).in("escrow_status", HELD);
-      const { data, error: e } = await q;
+      // Orders on the USDC shows of Oct-Nov 2026 (archive/web3-2026-12) stay in the database until
+      // the cleanup before Xendit goes live (tasks 13.8). Their amounts are USDC, which every page
+      // would now read as rupiah, so they are left out.
+      const [{ data, error: e }, archived] = await Promise.all([q, sb.from("events").select("id").neq("currency", "IDR")]);
       if (!alive) return;
       setError(e?.message ?? null);
-      if (!e) setLoaded({ key, orders: ((data ?? []) as unknown as OrderRow[]).map(orderFromRow) });
+      const hidden = new Set((archived.data ?? []).map((ev) => ev.id));
+      if (!e) setLoaded({ key, orders: ((data ?? []) as unknown as OrderRow[]).map(orderFromRow).filter((o) => !hidden.has(o.eventId)) });
     });
     return () => {
       alive = false;
