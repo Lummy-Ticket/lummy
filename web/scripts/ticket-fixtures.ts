@@ -4,15 +4,13 @@
  * redrawn around the same barcode, two tickets in one PDF, one with no barcode, one with a script,
  * one stamped as a sample.
  */
-import { randomBytes } from "crypto";
 import { readFile } from "fs/promises";
 import { createCanvas } from "@napi-rs/canvas";
 import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb, type PDFPage } from "pdf-lib";
 import piexif from "piexifjs";
 import { prepareZXingModule, writeBarcode } from "zxing-wasm/writer";
 import { packageFile } from "../src/lib/tickets/barcode";
-import type { SeedEvent } from "../src/lib/mock/seed";
-import type { Tier } from "../src/lib/mock/types";
+import { testerTicketPdf as buildTesterTicket, type TesterTicket } from "../src/lib/tickets/tester-sample";
 
 export const ISSUED = new Date("2026-09-01T10:00:00+07:00");
 export const GENUINE = "LMY|ev-westlife-jakarta|CAT3|C-12|8842-7731-2290";
@@ -153,63 +151,13 @@ export function withExif(jpeg: Uint8Array) {
   return new Uint8Array(Buffer.from(piexif.insert(exif, Buffer.from(jpeg).toString("binary")), "binary"));
 }
 
-const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-
-/** "Sabtu, 23 Januari 2027 - 19:00 WIB", read from the show's own +07:00 time. */
-export function testerShowDate(iso: string) {
-  const [d, t] = iso.split("T");
-  const [y, m, day] = d.split("-").map(Number);
-  const weekday = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
-  return `${DAYS[weekday]}, ${day} ${MONTHS[m - 1]} ${y} - ${t.slice(0, 5)} WIB`;
-}
-const randomCode = (n: number) => randomBytes(n).toString("hex").toUpperCase();
-
-export type TesterTicket = { show: SeedEvent; tier: Tier; name: string; quantity: number };
-
 /**
- * A beta tester's sample ticket (scripts/tester-tickets.ts): a real show of the catalogue, stamped
- * CONTOH on every page so the check sends it to staff, each page with its own random barcode.
+ * A beta tester's sample ticket (src/lib/tickets/tester-sample.ts, the same builder the Sell page
+ * uses in the browser), with each page's barcode drawn by zxing's writer.
  */
-export async function testerTicketPdf(t: TesterTicket) {
-  const doc = await PDFDocument.create({ updateMetadata: false });
-  doc.setTitle(`${t.show.title} - tiket CONTOH beta Lummy`);
-  doc.setProducer("Lummy beta sample tickets");
-  doc.setCreator("Lummy beta sample tickets");
-  doc.setCreationDate(new Date());
-  doc.setModificationDate(new Date());
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const red = rgb(0.75, 0, 0);
-  const grey = rgb(0.3, 0.3, 0.3);
-  const booking = `LMB-${randomCode(3)}`;
-  for (let n = 1; n <= t.quantity; n++) {
-    const page = doc.addPage([420, 595]);
-    page.drawText("CONTOH TIKET BETA LUMMY - BUKAN TIKET ASLI", { x: 36, y: 560, size: 11, font: bold, color: red });
-    page.drawText("LUMMY BETA SAMPLE - NOT A REAL TICKET", { x: 36, y: 545, size: 11, font: bold, color: red });
-    const title = t.show.title.toUpperCase();
-    const cut = title.length > 44 ? title.lastIndexOf(" ", 44) : -1;
-    const lines = cut > 0 ? [title.slice(0, cut), title.slice(cut + 1)] : [title];
-    lines.forEach((line, i) => page.drawText(line, { x: 36, y: 515 - i * 16, size: 13, font: bold }));
-    let y = 515 - lines.length * 16 - 2;
-    const row = (text: string, size = 11) => {
-      page.drawText(text, { x: 36, y, size, font });
-      y -= size + 6;
-    };
-    row(testerShowDate(t.show.dateISO), 10);
-    row(`${t.show.venue}, ${t.show.city}`, 10);
-    y -= 6;
-    row(`Nama: ${t.name}`);
-    row(`Kategori: ${t.tier.name}`);
-    row(`Harga: Rp${t.tier.faceValue.toLocaleString("id-ID")}`);
-    row(`Kode booking: ${booking}${t.quantity > 1 ? ` (tiket ${n} dari ${t.quantity})` : ""}`);
-    await drawCode(doc, page, { text: `LUMMY-BETA|${t.show.id}|${t.tier.id}|${randomCode(8)}`, format: "QRCode" });
-    page.drawText("CONTOH", { x: 70, y: 362, size: 40, font: bold, rotate: degrees(20), color: red, opacity: 0.35 });
-    [
-      "Tidak berlaku untuk masuk venue. Not valid for entry.",
-      "Dibuat untuk uji beta Lummy (lummy.id): pasang di halaman Jual,",
-      "lalu tim Lummy meninjaunya sebelum tayang.",
-    ].forEach((line, i) => page.drawText(line, { x: 36, y: 120 - i * 14, size: 9, font, color: grey }));
-  }
-  return doc.save({ useObjectStreams: false });
-}
+export const testerTicketPdf = (t: TesterTicket) =>
+  buildTesterTicket(t, async (payload) => {
+    const out = await writeBarcode(payload, { format: "QRCode", sizeHint: 400, withQuietZones: false });
+    if (out.error) throw new Error(out.error);
+    return new Uint8Array(await out.image!.arrayBuffer());
+  });

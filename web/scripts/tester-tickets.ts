@@ -15,7 +15,9 @@ import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { priceBand } from "../src/lib/listings/rules";
 import { CAP_PCT, capOf, seedEvents, type SeedEvent } from "../src/lib/mock/seed";
-import { initWriter, testerShowDate as showDate, testerTicketPdf, type TesterTicket } from "./ticket-fixtures";
+import { TESTER_NAMES, testerShowDate as showDate } from "../src/lib/tickets/tester-sample";
+import type { Tier } from "../src/lib/mock/types";
+import { initWriter, testerTicketPdf } from "./ticket-fixtures";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -26,15 +28,10 @@ const COUNT = Number(arg("count") ?? 12);
 /** Listings stay open until a show starts; the beta runs into January. */
 const OPEN_FOR = 14 * 24 * 3_600_000;
 
-// Made-up holders, none of them a tester, the team or the demo personas (Raka Pratama, Maya Kusuma).
-const NAMES = [
-  "Dimas Aryasatya", "Ayu Kirana Lestari", "Rizky Ramadhani", "Nabila Zahrani", "Fajar Nugroho Adi",
-  "Salsabila Amelia", "Bagus Wicaksana", "Citra Anggraeni", "Yoga Prasetyo", "Intan Permatasari",
-  "Rafi Hidayatullah", "Tiara Maharani", "Gilang Saputro", "Putri Anindya", "Arya Mahendra", "Laras Widyastuti",
-];
+const NAMES = TESTER_NAMES;
 const rupiah = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 
-type Ticket = TesterTicket & { file: string };
+type Ticket = { show: SeedEvent; tier: Tier; name: string; quantity: number; file: string };
 
 async function main() {
   if (!OUT || !Number.isInteger(COUNT) || COUNT < 1 || COUNT > NAMES.length) {

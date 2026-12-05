@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useCallback, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
@@ -25,6 +25,8 @@ import { PageGate } from "@/components/layout/PageGate";
 import { NativeSelect } from "@/components/ui/select-menu";
 import { Modal } from "@/components/common/Modal";
 import { EventRequestForm } from "@/components/events/EventRequestForm";
+import { TesterSampleButton, type MadeSample } from "@/components/sell/TesterSampleButton";
+import { TEST_MODE } from "@/components/layout/TestModeNotice";
 import { useT, useFormatters } from "@/lib/i18n";
 
 function Check({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
@@ -117,6 +119,12 @@ function SellForm() {
   const [filling, setFilling] = useState(false);
   const [fill, setFill] = useState<TicketFill | null>(null);
   const [ticketFile, setTicketFile] = useState<File | null>(null);
+  // The beta sample ticket this browser made last (components/sell/TesterSampleButton): uploading
+  // that very file fills in its made-up holder's name.
+  const testerSample = useRef<MadeSample | null>(null);
+  const rememberSample = useCallback((made: MadeSample) => {
+    testerSample.current = made;
+  }, []);
   const [check, setCheck] = useState<TicketCheck | null>(null);
   // A real ticket carries someone's name and maybe their ID number, so publishing it asks first.
   const [agreed, setAgreed] = useState(false);
@@ -214,6 +222,7 @@ function SellForm() {
     setFileName(f.name);
     setCheck(null);
     setFill(null);
+    if (testerSample.current?.file === f.name) setOrderer(testerSample.current.name);
   };
 
   /** Asks the server to read the show, category, date and price off the ticket, and picks them. */
@@ -424,6 +433,7 @@ function SellForm() {
               {t("No file handy? Use a sample", "Gak punya file? Pakai contoh")}
             </button>
           ) : null}
+          {realUpload && TEST_MODE && !ticketFile && <TesterSampleButton onMade={rememberSample} />}
           {!account && fileName && uploaded && (
             <p data-simulated-check className="text-xs text-neutral-gray">
               {SAMPLE_NAMES.has(fileName)
