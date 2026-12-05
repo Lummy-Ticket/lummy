@@ -258,7 +258,8 @@ function SellForm() {
       setCheck(res);
       setFill(null);
       setAi({ autofilled: false, forgeryScore: res.score, barcodeDuplicate: isDuplicate(res), pdfSuspicious: res.suspicious });
-      setOrderer("");
+      // A new file starts with no name, except the beta's sample ticket, whose name the page made.
+      setOrderer(testerSample.current?.file === file.name ? testerSample.current.name : "");
       setBarcode(res.barcodes.map((b) => `${formatName(b.format)}${b.tail ? ` ...${b.tail}` : ""}`).join(", "));
       if (res.barcodes.length) setQty(Math.min(res.barcodes.length, 8));
       setPrice(Math.round(faceValue * 1.15));

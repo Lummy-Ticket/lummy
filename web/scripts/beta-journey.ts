@@ -145,7 +145,12 @@ async function main() {
     must("check: its one barcode read, none listed before", checked.includes("1 read, none listed before"), checked.slice(0, 240));
     check("check: the stamp is named as the reason", checked.includes('Printed as a sample or a test, not a ticket: "CONTOH"'), checked.slice(0, 400));
     const holderField = seller.locator("[data-holder]");
-    if (await holderField.count()) check("the holder's name fills itself in from the downloaded file", (await holderField.inputValue()) === holder, `${await holderField.inputValue()} vs ${holder}`);
+    if (await holderField.count()) {
+      const typed = await holderField.inputValue();
+      check("the holder's name fills itself in from the downloaded file", typed === holder, `"${typed}" vs "${holder}"`);
+      // The rest of the journey still runs when it did not.
+      if (typed !== holder) await holderField.fill(holder);
+    }
     await seller.locator("select").nth(0).selectOption(showId);
     await seller.locator("select").nth(1).selectOption(tierId);
     await seller.getByRole("button", { name: "Continue to price" }).click();
