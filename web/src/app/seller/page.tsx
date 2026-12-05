@@ -15,7 +15,7 @@ import { ShowRequests } from "@/components/events/ShowRequests";
 import { CONTACT_EMAIL } from "@/components/legal/LegalPage";
 import { PageContainer } from "@/components/layout/PageContainer";
 import {
-  useSellerListings, useOrders, useUser, reasonMeta, mockSellerEvidence,
+  useSellerListings, useOrders, useUser, reasonMeta, mockSellerEvidence, isSaleClosed,
   sellerPenalty, SELLER_PENALTY_PCT, PENALTY_NOTE,
   EVENT_DURATION_H, DISPUTE_WINDOW_H, REVIEW_TARGET_H, type SellerListing, type Order, type DisputeEvidence,
 } from "@/lib/mock";
@@ -315,9 +315,16 @@ export default function SellerPage() {
     }
   };
 
-  const active = listings.filter((l) => l.status === "active");
+  // A listing on a show that has started, or that left the catalogue, can no longer sell: it says
+  // so, and stops counting as on sale or waiting for review.
+  const closed = (l: SellerListing) => {
+    if (l.status !== "active" && l.status !== "review") return false;
+    const show = catalogue.eventById(l.eventId);
+    return !show || isSaleClosed(show, now);
+  };
+  const active = listings.filter((l) => l.status === "active" && !closed(l));
   const sold = listings.filter((l) => l.status === "sold");
-  const inReview = listings.filter((l) => l.status === "review");
+  const inReview = listings.filter((l) => l.status === "review" && !closed(l));
   const views = listings.reduce((a, l) => a + l.views, 0);
   // Fees are paid by the buyer on top of the ticket (docs/09, decision E), so the seller
   // receives exactly what they asked.
@@ -348,7 +355,7 @@ export default function SellerPage() {
   // A held listing says how long it has waited against the team's target (16 Oct feedback: "until
   // when?"), so it is never a silence with no end. A sample has no real wait to count.
   const reviewNote = (l: SellerListing) => {
-    if (l.status !== "review") return null;
+    if (l.status !== "review" || closed(l)) return null;
     const target = t(`Staff aim to check it within ${REVIEW_TARGET_H} hours`, `Target dicek staf: ${REVIEW_TARGET_H} jam`);
     if (!account) return target;
     const waited = Math.floor((now - Date.parse(l.createdAtISO)) / 3_600_000);
@@ -453,8 +460,10 @@ export default function SellerPage() {
               <div className="min-w-0">
                 <div className="flex items-start gap-2">
                   <h3 className="text-base md:text-lg leading-6 md:leading-7 font-semibold text-neutral-black line-clamp-2 break-words">{l.eventTitle}</h3>
-                  <Badge.Base className={`text-xs ${l.status === "active" ? "bg-secondary-green-soft text-secondary-green-dark" : l.status === "review" ? "bg-secondary-orange-soft text-secondary-orange-dark" : l.status === "rejected" ? "bg-secondary-pink-soft text-secondary-pink-dark" : "bg-neutral-light-gray-2 text-neutral-gray"}`}>
-                    {l.status === "active"
+                  <Badge.Base className={`text-xs ${closed(l) ? "bg-neutral-light-gray-2 text-neutral-gray" : l.status === "active" ? "bg-secondary-green-soft text-secondary-green-dark" : l.status === "review" ? "bg-secondary-orange-soft text-secondary-orange-dark" : l.status === "rejected" ? "bg-secondary-pink-soft text-secondary-pink-dark" : "bg-neutral-light-gray-2 text-neutral-gray"}`}>
+                    {closed(l)
+                      ? t("Sales closed", "Penjualan ditutup")
+                      : l.status === "active"
                       ? t("Active", "Aktif")
                       : l.status === "review"
                       ? t("In review", "Direview")
