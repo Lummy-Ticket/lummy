@@ -33,6 +33,18 @@ STATE=$OUT/state.json
 results=()
 failed=0
 
+# A check's own count, or one made from its PASS/LOLOS and FAIL/GAGAL lines (the older checks
+# print theirs in Indonesian and end with "Semua cek ... lolos").
+tally() {
+  local own
+  own=$(grep -E 'checks pass|nothing left|problem' "$1" | tail -n 1)
+  if [ -n "$own" ]; then
+    echo "$own"
+  else
+    echo "$(grep -cE '^(PASS|LOLOS) ' "$1") pass, $(grep -cE '^(FAIL|GAGAL) ' "$1") fail"
+  fi
+}
+
 # One step: its output to its own log, a line in the summary, and the log's tail when it fails.
 step() {
   local name=$1
@@ -40,11 +52,11 @@ step() {
   local started=$SECONDS
   echo "--- $name"
   if timeout 20m "$@" > "$OUT/$name.log" 2>&1; then
-    results+=("PASS  $name ($((SECONDS - started)) s): $(grep -E 'checks pass|nothing left|problem' "$OUT/$name.log" | tail -n 1)")
+    results+=("PASS  $name ($((SECONDS - started)) s): $(tally "$OUT/$name.log")")
   else
     failed=$((failed + 1))
-    results+=("FAIL  $name ($((SECONDS - started)) s): $(grep -E 'checks pass|problem' "$OUT/$name.log" | tail -n 1)")
-    grep -E '^(FAIL|NOTE)' "$OUT/$name.log" | head -n 20
+    results+=("FAIL  $name ($((SECONDS - started)) s): $(tally "$OUT/$name.log")")
+    grep -E '^(FAIL|GAGAL|NOTE) ' "$OUT/$name.log" | head -n 20
     tail -n 15 "$OUT/$name.log"
   fi
 }
