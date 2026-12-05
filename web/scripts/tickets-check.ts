@@ -14,7 +14,8 @@ import { createCanvas } from "@napi-rs/canvas";
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { barcodeKey } from "../src/lib/tickets/barcode";
 import { judge, libraryResave, parsePdfDate, scanStructure, toolHits, voidMarker, type ForensicReason } from "../src/lib/tickets/forensics";
-import { GENUINE, appendRevision, drawCode, genuineTicket, initWriter, latin1, rewrite, ticketPdf, withScript } from "./ticket-fixtures";
+import { GENUINE, appendRevision, drawCode, genuineTicket, initWriter, latin1, rewrite, testerTicketPdf, ticketPdf, withScript } from "./ticket-fixtures";
+import { seedEvents } from "../src/lib/mock/seed";
 
 const PEPPER = "tickets-check, not a real pepper";
 
@@ -218,6 +219,17 @@ async function main() {
 
   // A sample file: the same barcode under a watermark, and a test file that says so in a line.
   const marker = (a: TicketAnalysis) => (a.forensics.reasons.find((r) => r.code === "void_marker") as { text?: string } | undefined)?.text;
+  // The beta testers' kit (npm run tester:tickets): every page's barcode is read, the CONTOH stamp is
+  // the only finding, and it is enough to send the listing to staff, never live on its own.
+  {
+    const show = seedEvents().find((e) => e.tiers.length > 1)!;
+    const kit = await timed("tester kit, 2 tickets", await testerTicketPdf({ show, tier: show.tiers[1], name: "Dimas Aryasatya", quantity: 2 }));
+    check(
+      "a tester's sample ticket: both barcodes read, only the stamp found, held for staff",
+      kit.barcodes.length === 2 && codes(kit) === "void_marker" && kit.forensics.score >= 60,
+      `barcodes=${kit.barcodes.length} reasons=${codes(kit)} score=${kit.forensics.score}`
+    );
+  }
   const stamped = await timed("stamped Sample", await ticketPdf({ codes: [{ text: GENUINE, format: "QRCode" }], producer: "Lummy test issuer PDF engine", stamp: "Sample" }));
   check("sample watermark: void marker, suspicious", marker(stamped) === "Sample" && stamped.forensics.suspicious, codes(stamped));
   check("sample watermark: the barcode is still read", stamped.barcodes[0]?.key === k, JSON.stringify(stamped.barcodes));
