@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/select-menu";
 import { Modal } from "@/components/common/Modal";
-import { REQUEST_COUNTRIES, type ApprovalTier } from "@/lib/events/requests";
+import type { ApprovalTier } from "@/lib/events/requests";
 import { decideEventRequest, researchEventRequest, useAccountRequests } from "@/lib/events/requests-client";
 import type { Research } from "@/lib/events/research";
 import { useCategoryLabel, useFormatters, useT } from "@/lib/i18n";
@@ -68,7 +68,7 @@ function SourceLink({ href }: { href: string }) {
 }
 
 /** What the AI found, each claim with its source, for staff to open and check. */
-function ResearchFindings({ research: f, usdc }: { research: Research; usdc: boolean }) {
+function ResearchFindings({ research: f }: { research: Research }) {
   const t = useT();
   const { formatDateTime, formatMoney } = useFormatters();
   const resale = RESALE[f.resale];
@@ -101,7 +101,7 @@ function ResearchFindings({ research: f, usdc }: { research: Research; usdc: boo
           {f.tiers.map((x, i) => (
             <li key={i} className="flex flex-wrap items-center gap-x-2">
               <span className="text-neutral-black">
-                {x.name}: {x.price > 0 ? formatMoney(usdc ? Math.round(x.price * 1_000_000) : x.price, usdc ? "USDC" : "IDR") : t("price not found", "harga tidak ditemukan")}
+                {x.name}: {x.price > 0 ? formatMoney(x.price) : t("price not found", "harga tidak ditemukan")}
               </span>
               <SourceLink href={x.source} />
             </li>
@@ -169,7 +169,6 @@ export function ShowRequestsPanel({ queue }: { queue: ReturnType<typeof useShowR
   const [busy, setBusy] = useState(false);
   const [researching, setResearching] = useState<string | null>(null);
   const { account, requests, loading, error, refresh } = queue;
-  const countryName = (c?: string) => REQUEST_COUNTRIES.find((x) => x.code === (c ?? "ID"));
 
   // The AI looks the show up (lib/events/research.ts): a few minutes at most, staff decide.
   const research = async (r: EventRequest) => {
@@ -186,14 +185,13 @@ export function ShowRequestsPanel({ queue }: { queue: ReturnType<typeof useShowR
   };
 
   const openApprove = (r: EventRequest) => {
-    const usdc = r.currency === "USDC";
     // What the research found fills the form in; staff still check it against the sources.
     const found = r.research?.tiers.filter((x) => x.price > 0) ?? [];
     setTiers(
       found.length
         ? found.map((x) => ({ name: x.name, faceValue: x.price }))
         : r.faceValues.length
-          ? r.faceValues.map((f) => ({ name: f.tier, faceValue: usdc ? f.value / 1_000_000 : f.value }))
+          ? r.faceValues.map((f) => ({ name: f.tier, faceValue: f.value }))
           : [{ name: r.pdfTier, faceValue: 0 }]
     );
     const rule = r.research?.name_rule;
@@ -267,8 +265,6 @@ export function ShowRequestsPanel({ queue }: { queue: ReturnType<typeof useShowR
       ) : (
         <div data-reveal="stagger" className="flex flex-col gap-4">
           {requests.map((r) => {
-            const usdc = r.currency === "USDC";
-            const where = countryName(r.country);
             let host = r.organizerRef;
             try {
               host = new URL(sourceUrl(r.organizerRef)).hostname.replace(/^www\./, "");
@@ -282,7 +278,7 @@ export function ShowRequestsPanel({ queue }: { queue: ReturnType<typeof useShowR
                     <h3 className="font-semibold text-lg text-neutral-black">{r.title}</h3>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-neutral-gray mt-1">
                       <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4 text-primary-navy" /> {formatEventDate(r.dateISO)}</span>
-                      <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-primary-navy" /> {r.venue}, {r.city}{where && where.code !== "ID" ? `, ${t(where.en, where.id)}` : ""}</span>
+                      <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-primary-navy" /> {r.venue}, {r.city}</span>
                       <Badge.Base className="bg-secondary-blue-soft text-lummy-500 text-xs">{categoryLabel(r.category)}</Badge.Base>
                     </div>
                     <div className="text-xs text-neutral-gray mt-1">{t("Requested by", "Diajukan oleh")} {r.submittedBy}</div>
@@ -303,7 +299,7 @@ export function ShowRequestsPanel({ queue }: { queue: ReturnType<typeof useShowR
                   </div>
                   <div className="text-neutral-black">
                     {r.faceValues.length
-                      ? r.faceValues.map((f) => `${f.tier}: ${formatMoney(f.value, usdc ? "USDC" : "IDR")}`).join(" · ")
+                      ? r.faceValues.map((f) => `${f.tier}: ${formatMoney(f.value)}`).join(" · ")
                       : r.pdfTier
                         ? t(`The seller's category: ${r.pdfTier}, no price given.`, `Kategori penjual: ${r.pdfTier}, tanpa harga.`)
                         : t("The seller gave no category or price.", "Penjual tidak mengisi kategori atau harga.")}
@@ -321,7 +317,7 @@ export function ShowRequestsPanel({ queue }: { queue: ReturnType<typeof useShowR
                   )}
                 </div>
 
-                {r.research && <ResearchFindings research={r.research} usdc={usdc} />}
+                {r.research && <ResearchFindings research={r.research} />}
 
                 {r.status === "pending" && (
                   <div className="flex flex-wrap gap-3 mt-4">
@@ -375,7 +371,7 @@ export function ShowRequestsPanel({ queue }: { queue: ReturnType<typeof useShowR
               {tiers.map((x, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <input aria-label={t("Category", "Kategori")} value={x.name} onChange={(e) => setTiers((all) => all.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} placeholder="CAT 1" className="flex-1 min-w-0 rounded-xl border border-neutral-light-gray-1 px-3 py-2 text-sm outline-none focus:border-lummy-500" />
-                  <input aria-label={t("Official price", "Harga resmi")} value={x.faceValue || ""} onChange={(e) => setTiers((all) => all.map((y, j) => (j === i ? { ...y, faceValue: Number(e.target.value.replace(/[^\d.]/g, "")) } : y)))} inputMode="decimal" placeholder={approving.currency === "USDC" ? "US$" : "Rp"} className="w-32 rounded-xl border border-neutral-light-gray-1 px-3 py-2 text-sm outline-none focus:border-lummy-500" />
+                  <input aria-label={t("Official price", "Harga resmi")} value={x.faceValue || ""} onChange={(e) => setTiers((all) => all.map((y, j) => (j === i ? { ...y, faceValue: Number(e.target.value.replace(/[^\d.]/g, "")) } : y)))} inputMode="numeric" placeholder="Rp" className="w-32 rounded-xl border border-neutral-light-gray-1 px-3 py-2 text-sm outline-none focus:border-lummy-500" />
                   <button type="button" aria-label={t("Remove", "Hapus")} onClick={() => setTiers((all) => all.filter((_, j) => j !== i))} className="p-2 text-neutral-gray hover:text-secondary-pink-dark cursor-pointer"><Trash2 className="w-4 h-4" /></button>
                 </div>
               ))}
@@ -384,7 +380,7 @@ export function ShowRequestsPanel({ queue }: { queue: ReturnType<typeof useShowR
                   <Plus className="w-4 h-4" /> {t("Add a category", "Tambah kategori")}
                 </button>
               )}
-              {approving.currency !== "USDC" && tiers.some((x) => x.faceValue > 0) && (
+              {tiers.some((x) => x.faceValue > 0) && (
                 <p className="text-xs text-neutral-gray">{tiers.filter((x) => x.faceValue > 0).map((x) => `${x.name || "?"} ${formatIDR(x.faceValue)}`).join(" · ")}</p>
               )}
             </div>

@@ -1,10 +1,7 @@
 // Paying the seller once the window has passed in silence (docs/09 §3.4). One function for the
 // order page, which asks when someone opens the order, and for the daily sweep, which asks for
-// every order nobody opened: the escrow rule decides, never the caller. On a chain order the
-// contract's clock decides, and it may already have been settled by anyone.
-import type { Hex } from "viem";
+// every order nobody opened: the escrow rule decides, never the caller.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { chainError, operatorFor, readListing, settle, targetFor } from "@/lib/chain/server";
 import { phaseOf } from "@/lib/mock/escrow";
 import type { Database } from "@/lib/supabase/types";
 import { HELD, ORDER_SELECT, orderFromRow, type OrderRow } from "./map";
@@ -15,11 +12,10 @@ export type SweepReport = { due: number; released: number; left: number; failed:
 
 /**
  * The daily sweep: every order whose window has passed in silence is asked the same as the order
- * page asks. Chain releases go one by one through the operator, so a run stops at its budget and
- * leaves the rest, still due, for the next. Orders go least recently tried first (never tried
- * first, then oldest deadline), and each is marked as it is tried: a batch of orders that keep
- * failing, or that the contract's clock keeps refusing, moves to the back instead of taking every
- * run's whole batch (production audit 2 Nov 2026, M4).
+ * page asks. A run stops at its budget and leaves the rest, still due, for the next. Orders go least
+ * recently tried first (never tried first, then oldest deadline), and each is marked as it is tried:
+ * a batch of orders that keep failing moves to the back instead of taking every run's whole batch
+ * (production audit 2 Nov 2026, M4).
  */
 export async function settleDue(admin: SupabaseClient<Database>, budgetMs: number, batch = 50): Promise<SweepReport> {
   const started = Date.now();
@@ -47,7 +43,7 @@ export async function settleDue(admin: SupabaseClient<Database>, budgetMs: numbe
     if (tried.error) console.error("[settle] could not mark an order as tried:", row.id, tried.error.message);
     const r = await settleOrder(admin, row, Date.now());
     if (r.ok) report.released += r.released ? 1 : 0;
-    // "Not due yet" is the contract's clock running behind the database's; it is picked up next run.
+    // "Not due yet" is picked up next run.
     else if (r.status !== 409) failures.push(r.error);
   }
   report.failed = failures.length;
@@ -56,7 +52,7 @@ export async function settleDue(admin: SupabaseClient<Database>, budgetMs: numbe
 }
 
 export type SettleOutcome =
-  | { ok: true; released: boolean; tx?: { tx: string; withdrawals: string[] } }
+  | { ok: true; released: boolean }
   | { ok: false; status: number; error: string };
 
 export async function settleOrder(admin: SupabaseClient<Database>, row: OrderRow, now: number): Promise<SettleOutcome> {
@@ -74,44 +70,14 @@ export async function settleOrder(admin: SupabaseClient<Database>, row: OrderRow
     }
   }
 
-  if (!order.chain) {
-    if (phaseOf(order, now) !== "WINDOW_CLOSED") return { ok: false, status: 409, error: "masa sengketa belum lewat" };
-    const r = await admin
-      .from("orders")
-      .update({ escrow_status: "Released", auto_released: true })
-      .eq("id", row.id)
-      .in("escrow_status", HELD)
-      .eq("disputed", false)
-      .select("id");
-    if (r.error) return { ok: false, status: 500, error: r.error.message };
-    return { ok: true, released: r.data.length > 0 };
-  }
-
-  const target = targetFor(order.chain.chainId);
-  if (!target) return { ok: false, status: 503, error: "belum ada kontrak untuk chain ini" };
-  try {
-    const live = await readListing(target, order.chain.listingId as Hex);
-    if (live.status === "Released" || live.status === "Refunded") {
-      const r = await admin
-        .from("orders")
-        .update({ escrow_status: live.status, auto_released: live.status === "Released" && !live.disputed })
-        .eq("id", row.id);
-      if (r.error) return { ok: false, status: 500, error: r.error.message };
-      return { ok: true, released: live.status === "Released" };
-    }
-    if (live.status !== "DisputeWindow" || live.disputed || live.now <= live.deadline) {
-      return { ok: false, status: 409, error: "masa sengketa di kontrak belum lewat" };
-    }
-    const op = operatorFor(order.chain.chainId);
-    if (!op) return { ok: false, status: 503, error: "mode chain mati: kunci operator belum diset" };
-    const tx = await settle(op, order.chain.listingId as Hex, "release");
-    const r = await admin
-      .from("orders")
-      .update({ escrow_status: "Released", auto_released: true, tx_settle: tx.tx, tx_withdrawals: tx.withdrawals })
-      .eq("id", row.id);
-    if (r.error) return { ok: false, status: 500, error: r.error.message };
-    return { ok: true, released: true, tx };
-  } catch (e) {
-    return { ok: false, status: 502, error: chainError(e) };
-  }
+  if (phaseOf(order, now) !== "WINDOW_CLOSED") return { ok: false, status: 409, error: "masa sengketa belum lewat" };
+  const r = await admin
+    .from("orders")
+    .update({ escrow_status: "Released", auto_released: true })
+    .eq("id", row.id)
+    .in("escrow_status", HELD)
+    .eq("disputed", false)
+    .select("id");
+  if (r.error) return { ok: false, status: 500, error: r.error.message };
+  return { ok: true, released: r.data.length > 0 };
 }

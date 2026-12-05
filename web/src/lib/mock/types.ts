@@ -37,12 +37,6 @@ export interface Tier {
  */
 export type TransferPolicy = "open" | "letter" | "id_match" | "no_resale";
 
-/**
- * What a show is paid in. IDR: rupiah, by QRIS. USDC: from the buyer's own wallet, for shows
- * abroad (tasks/founder-house-usdc.md); every amount on such a show is in micro-USDC (6 decimals).
- */
-export type Currency = "IDR" | "USDC";
-
 export interface EventItem {
   id: string;
   title: string;
@@ -66,10 +60,6 @@ export interface EventItem {
   capPct?: number;
   /** The organiser's own letter of authorisation, an official link (events.letter_template_url). */
   letterTemplateUrl?: string;
-  /** Where the show is (ISO 3166 country code). Absent means Indonesia. */
-  country?: string;
-  /** Absent means IDR. */
-  currency?: Currency;
   /** The organiser moved it; dateISO is the new date. */
   postponed?: boolean;
 }
@@ -102,8 +92,6 @@ export interface Listing {
   seat?: string | null;
   /** Listed from a ticket PDF a seller really uploaded (its barcodes were read), not from a sample. */
   realTicket?: boolean;
-  /** NEAR AI's Verification Center for the receipt of the TEE read at publish, when one was verified. */
-  teeVerifyUrl?: string;
 }
 
 // --- Escrow -----------------------------------------------------------------
@@ -234,41 +222,6 @@ export interface Dispute {
   verdict?: DisputeVerdict;
 }
 
-/**
- * A real escrow on Arbitrum. Orders without it are sample data: they never show a
- * contract address or transaction hash, because there is none to show.
- */
-export interface OrderChain {
-  listingId: string;
-  /** Which chain, on an order from the database. Absent means Arbitrum Sepolia. */
-  chainId?: number;
-  escrow: string;
-  /** USDC units (6 decimals) locked on chain, a small testnet stand-in for the rupiah amount. */
-  price: string;
-  /** Unix seconds. The contract starts the window from this or the handover, whichever is later. */
-  eventEndsAt: number;
-  /** Last values read from the contract. */
-  deadline?: number;
-  window?: number;
-  status?: string;
-  txs: { create: string; fund: string; handover: string; settle?: string; withdrawals?: string[] };
-}
-
-/**
- * The public record of a QRIS order on LummyLedger (docs/09 §7). The money is held by the payment
- * provider and the database decides; the contract records each step for anyone to check.
- */
-export interface OrderLedger {
-  /** bytes32 id of the record, once its first step reached the chain. */
-  id?: string;
-  contract?: string;
-  chainId?: number;
-  /** Pending: paid, the record is still being written. */
-  status: "Pending" | "Open" | "Released" | "Refunded";
-  /** The contract refused a step; staff look at it. */
-  stuck?: boolean;
-}
-
 export interface Order {
   id: string;
   listingId: string;
@@ -282,12 +235,6 @@ export interface Order {
   amount: number;
   gateKtp: boolean;
   escrowStatus: EscrowStatus;
-  chain?: OrderChain;
-  ledger?: OrderLedger;
-  /** Paid in USDC from a wallet: amounts are micro-USDC. Absent means rupiah. */
-  currency?: Currency;
-  /** The wallet that paid, on a USDC order. */
-  buyerWallet?: string;
   createdAtISO: string;
   /** Set once the event is confirmed over. This is what starts the 48h clock. */
   eventEndedAtISO?: string;
@@ -299,7 +246,7 @@ export interface Order {
   /** The two accounts on an order kept in the database. Absent on sample orders. */
   buyerId?: string;
   sellerId?: string;
-  /** True when the window elapsed in silence and the contract paid out by itself. */
+  /** True when the window elapsed in silence and the seller was paid without anyone asking. */
   autoReleased?: boolean;
   /**
    * Set when the escrow refunded without a claim: the organiser cancelled the show, or postponed it

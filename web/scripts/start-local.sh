@@ -3,11 +3,9 @@
 # never the production ones. It runs against the staging project when ~/.lummy/staging.env exists
 # and against web/.env.local, which is production, when it does not (docs/config/05-staging.md).
 #
-#   bash ~/code/opertix/web/scripts/start-local.sh [--port N] [chain] [--build] [--dry-run]
+#   bash ~/code/opertix/web/scripts/start-local.sh [--port N] [--build] [--dry-run]
 #
 # --port     the port, 3000 when not given. Only the server already on that port is stopped.
-# chain      adds the testnet operator keys from ~/.lummy/testnet.env, without the deployer and
-#            seller keys, which never belong on a server.
 # --build    builds first even when the build looks current. Without it the script builds when
 #            there is no build yet or a source file is newer than it.
 # --dry-run  prints which database it would use and the names of the variables it would export.
@@ -19,14 +17,13 @@
 [ -f "$HOME/.lummy-env.sh" ] && . "$HOME/.lummy-env.sh"
 set -euo pipefail
 
-usage() { sed -n '6,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '6,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-port=3000 chain=0 build=0 dry=0
+port=3000 build=0 dry=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --port) port=${2:-}; shift; [ $# -gt 0 ] && shift ;;
     --port=*) port=${1#*=}; shift ;;
-    chain) chain=1; shift ;;
     --build) build=1; shift ;;
     --dry-run) dry=1; shift ;;
     -h | --help) usage; exit 0 ;;
@@ -71,7 +68,6 @@ if [ "$dry" = 1 ]; then
   echo "Port $port, build web/$dist${why_build:+, would build first: $why_build}"
   names=$(
     {
-      [ "$chain" = 1 ] && lummy_env_names "$HOME/.lummy/testnet.env" | grep -vxE 'DEPLOYER_PRIVATE_KEY|SELLER_PRIVATE_KEY|LUMMY_DEMO_KEY'
       lummy_target_names
       echo LUMMY_DEMO_KEY
       echo TICKET_BARCODE_PEPPER
@@ -93,18 +89,6 @@ if fuser -s -n tcp "$port" 2>/dev/null; then
   fuser -k -KILL -n tcp "$port" >/dev/null 2>&1 || true
 fi
 
-# The testnet file holds the production demo key too; the throwaway one below replaces it.
-if [ "$chain" = 1 ]; then
-  if [ ! -f "$HOME/.lummy/testnet.env" ]; then
-    echo "chain needs ~/.lummy/testnet.env" >&2
-    exit 1
-  fi
-  set -a
-  # shellcheck source=/dev/null
-  . "$HOME/.lummy/testnet.env"
-  set +a
-  unset DEPLOYER_PRIVATE_KEY SELLER_PRIVATE_KEY
-fi
 lummy_target_export
 
 if [ -n "$why_build" ]; then
@@ -151,7 +135,7 @@ setsid nohup npx next start -p "$port" > "$log" 2>&1 < /dev/null &
 up=0
 for _ in $(seq 1 60); do
   sleep 1
-  if curl -s -o /dev/null "http://127.0.0.1:$port/api/chain"; then
+  if curl -s -o /dev/null "http://127.0.0.1:$port/api/payments"; then
     up=1
     break
   fi
@@ -168,7 +152,7 @@ printf '%s %s %s\n' "$LUMMY_TARGET" "$LUMMY_TARGET_HOST" "$pid" > "/tmp/lummy-ne
 
 curl -s "http://127.0.0.1:$port/api/demo/session"
 echo
-curl -s "http://127.0.0.1:$port/api/chain"
+curl -s "http://127.0.0.1:$port/api/payments"
 echo
 lummy_target_banner
 echo "Server: http://127.0.0.1:$port from web/$dist, log in $log, stop it with: fuser -k $port/tcp"

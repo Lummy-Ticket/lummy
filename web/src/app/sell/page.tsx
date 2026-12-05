@@ -26,7 +26,6 @@ import { NativeSelect } from "@/components/ui/select-menu";
 import { Modal } from "@/components/common/Modal";
 import { EventRequestForm } from "@/components/events/EventRequestForm";
 import { useT, useFormatters } from "@/lib/i18n";
-import { useNearOptions } from "@/lib/payments/client";
 
 function Check({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
   return (
@@ -128,10 +127,7 @@ function SellForm() {
   const [fileName, setFileName] = useState<string | null>(null);
   // A file a sample persona chose itself, as opposed to a sample picked below: either way only simulated.
   const [uploaded, setUploaded] = useState(false);
-  // Selling for a show priced in USDC is open to the team only, for the NEAR HACKATHON demo
-  // (lib/near/team); everyone else sells for shows in Indonesia.
-  const near = useNearOptions(account);
-  const events = catalogue.events.filter((e) => e.currency !== "USDC" || near?.team === true);
+  const events = catalogue.events;
 
   const [step, setStep] = useState(0);
   const [sample, setSample] = useState<SampleTicket>("good");
@@ -174,9 +170,7 @@ function SellForm() {
   const cap = Math.round(faceValue * (capPct / 100));
   const floor = Math.round(faceValue * (FLOOR_PCT / 100));
   const markup = faceValue ? Math.round((price / faceValue - 1) * 100) : 0;
-  // A show abroad is priced in USDC, kept in micro-USDC as the server keeps it, and typed with cents.
-  const usdc = event?.currency === "USDC";
-  const money = (n: number) => formatMoney(n, event?.currency);
+  const money = (n: number) => formatMoney(n);
 
   // A duplicate barcode is a hard block. Tampering or a high score does not go live
   // straight away, it queues for admin review; so does a real PDF with no barcode to hold.
@@ -635,15 +629,10 @@ function SellForm() {
                         fill.facts.date && formatEventDate(`${fill.facts.date}T12:00:00+07:00`),
                         fill.facts.tierPrinted,
                         fill.facts.seat,
-                        !usdc && fill.facts.printedPrice && formatIDR(fill.facts.printedPrice),
+                        fill.facts.printedPrice && formatIDR(fill.facts.printedPrice),
                         fill.facts.quantity && fill.facts.quantity > 1 ? t(`${fill.facts.quantity} tickets`, `${fill.facts.quantity} tiket`) : null,
                       ].filter(Boolean).join(" · ")}
                     </span>
-                    {FEATURES.showcase && fill.receiptUrl && (
-                      <a data-fill-receipt href={fill.receiptUrl} target="_blank" rel="noreferrer" className="text-primary-navy font-medium w-fit">
-                        {t("Read in NEAR AI's TEE: check the receipt", "Dibaca di TEE NEAR AI: cek buktinya")}
-                      </a>
-                    )}
                     <span className="text-neutral-gray">
                       {fill.eventId && catalogue.eventById(fill.eventId)
                         ? fill.facts.tierId
@@ -689,7 +678,7 @@ function SellForm() {
                         )}
                       </span>
                     )}
-                    {!usdc && !!fill.facts.printedPrice && !!faceValue && Math.abs(fill.facts.printedPrice - faceValue) > faceValue / 100 && (
+                    {!!fill.facts.printedPrice && !!faceValue && Math.abs(fill.facts.printedPrice - faceValue) > faceValue / 100 && (
                       <span className="text-neutral-gray">
                         {t(
                           `The printed price, ${formatIDR(fill.facts.printedPrice)}, is not this category's face value of ${formatIDR(faceValue)}. The price band follows the category.`,
@@ -809,20 +798,18 @@ function SellForm() {
             <label className="mt-3 flex items-center gap-3 text-xs text-neutral-gray">
               <span className="shrink-0">{t("Or type it", "Atau ketik")}</span>
               <span className="flex flex-1 items-center gap-1 rounded-xl border border-neutral-light-gray-1 px-3 py-2 text-sm text-neutral-black focus-within:border-primary-navy">
-                <span className="text-neutral-gray">{usdc ? "USDC" : "Rp"}</span>
+                <span className="text-neutral-gray">Rp</span>
                 <input
-                  inputMode={usdc ? "decimal" : "numeric"}
-                  value={typedPrice ?? (usdc ? (price / 1e6).toFixed(2) : String(price))}
-                  // A comma is a decimal point in Indonesian ("9,50"): dropping it read 950 and clamped to the cap (10 Nov 2026).
-                  onChange={(e) => setTypedPrice((usdc ? e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, "") : e.target.value.replace(/\D/g, "")).slice(0, 9))}
+                  inputMode="numeric"
+                  value={typedPrice ?? String(price)}
+                  onChange={(e) => setTypedPrice(e.target.value.replace(/\D/g, "").slice(0, 9))}
                   onBlur={() => {
                     if (typedPrice === null) return;
-                    // USDC to the cent, in micro-USDC like the server.
-                    const n = usdc ? Math.round(Number(typedPrice) * 100) * 10_000 : Number(typedPrice);
+                    const n = Number(typedPrice);
                     if (n > 0) setPrice(Math.min(cap, Math.max(floor, n)));
                     setTypedPrice(null);
                   }}
-                  aria-label={usdc ? t("Asking price per ticket, in USDC", "Harga jual per tiket, dalam USDC") : t("Asking price per ticket, in rupiah", "Harga jual per tiket, dalam rupiah")}
+                  aria-label={t("Asking price per ticket, in rupiah", "Harga jual per tiket, dalam rupiah")}
                   className="w-full bg-transparent tabular-nums outline-none"
                 />
               </span>
@@ -944,22 +931,15 @@ function SellForm() {
             </div>
           )}
 
-          {/* During the beta the seller's file is never handed over (api/orders/[id]/ticket). On a USDC
-              show a team account may be paid in real USDC through NEAR Intents, so "simulated" would be
-              wrong there: the handover is what the beta holds back, not the payment. */}
+          {/* During the beta the seller's file is never handed over (api/orders/[id]/ticket). */}
           {sendsRealFile && !FEATURES.payouts && (
             <div data-beta-handover className="flex items-start gap-2 rounded-2xl bg-secondary-blue-extra p-3 text-xs text-neutral-black leading-relaxed">
               <Info className="w-4 h-4 text-lummy-500 shrink-0 mt-0.5" />
               <span>
-                {usdc
-                  ? t(
-                      "Beta: a buyer gets a stand-in without the barcode, never your PDF, whatever they pay with. The ticket stays yours, and Lummy staff open the file only to rule on a claim.",
-                      "Beta: pembeli mendapat file pengganti tanpa barcode, bukan PDF-mu, apa pun cara bayarnya. Tiketnya tetap milikmu, dan staf Lummy membuka filenya hanya untuk memutus klaim."
-                    )
-                  : t(
-                      "Beta: payments are simulated, so a buyer gets a stand-in without the barcode, never your PDF. The ticket stays yours, and Lummy staff open the file only to rule on a claim.",
-                      "Beta: pembayarannya masih simulasi, jadi pembeli mendapat file pengganti tanpa barcode, bukan PDF-mu. Tiketnya tetap milikmu, dan staf Lummy membuka filenya hanya untuk memutus klaim."
-                    )}
+                {t(
+                  "Beta: payments are simulated, so a buyer gets a stand-in without the barcode, never your PDF. The ticket stays yours, and Lummy staff open the file only to rule on a claim.",
+                  "Beta: pembayarannya masih simulasi, jadi pembeli mendapat file pengganti tanpa barcode, bukan PDF-mu. Tiketnya tetap milikmu, dan staf Lummy membuka filenya hanya untuk memutus klaim."
+                )}
               </span>
             </div>
           )}

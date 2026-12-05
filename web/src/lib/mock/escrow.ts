@@ -60,13 +60,6 @@ export const penaltyNoteFor = (f: { payouts: boolean; sellerPenalty: boolean }):
 
 export const PENALTY_NOTE: Bi = penaltyNoteFor(FEATURES);
 
-/**
- * The note for one order. On chain (a USDC order, or chain mode) the escrow contract has no
- * penalty to collect at all, so that is said whatever the flag.
- */
-export const penaltyNote = (onChain: boolean): Bi =>
-  onChain ? { en: " (recorded; the escrow contract collects no penalty)", id: " (dicatat; kontrak escrow tidak memungut penalti)" } : PENALTY_NOTE;
-
 /** Scheduled end of the show (start + run time). */
 export const scheduledEndISO = (o: Order) =>
   new Date(new Date(o.eventDateISO).getTime() + EVENT_DURATION_H * H).toISOString();
@@ -81,32 +74,18 @@ export function endedAtISO(o: Order, now: number = Date.now()) {
   return undefined;
 }
 
-/**
- * Deadline for filing, and for the automatic payout. Undefined until the end of the show is
- * known. An on-chain order takes it from the contract, which also counts the handover.
- */
+/** Deadline for filing, and for the automatic payout. Undefined until the end of the show is known. */
 export const disputeDeadlineISO = (o: Order) => {
   const ended = o.eventEndedAtISO ?? o.eventEndsAtISO;
   if (!ended) return undefined;
-  if (o.chain?.deadline) return new Date(o.chain.deadline * 1000).toISOString();
   return new Date(new Date(ended).getTime() + DISPUTE_WINDOW_H * H).toISOString();
 };
 
-/** Length of the dispute window. The testnet contract runs a 10-minute demo window. */
-export const windowMs = (o: Order) => (o.chain?.window ? o.chain.window * 1000 : DISPUTE_WINDOW_H * H);
+/** Length of the dispute window. */
+export const WINDOW_MS = DISPUTE_WINDOW_H * H;
 
-/** The window said in words, so on-chain orders never claim 48 hours they do not have. */
-export function windowLabel(o: Order): Bi {
-  if (!o.chain?.window) return { en: `${DISPUTE_WINDOW_H}h`, id: `${DISPUTE_WINDOW_H} jam` };
-  // On Arbitrum One the window is the real one, in hours: an order paid through NEAR Intents read
-  // "2880 min (testnet demo)" (10 Nov 2026).
-  if (o.chain.chainId === 42161) {
-    const hours = Math.round(o.chain.window / 3600);
-    return { en: `${hours}h`, id: `${hours} jam` };
-  }
-  const min = Math.round(o.chain.window / 60);
-  return { en: `${min} min (testnet demo)`, id: `${min} menit (demo testnet)` };
-}
+/** The window said in words. */
+export const WINDOW_LABEL: Bi = { en: `${DISPUTE_WINDOW_H}h`, id: `${DISPUTE_WINDOW_H} jam` };
 
 export function phaseOf(o: Order, now: number = Date.now()): EscrowPhase {
   if (o.escrowStatus === "RELEASED") return "RELEASED";

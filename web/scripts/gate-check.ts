@@ -6,7 +6,7 @@
  * refunds the order on the spot, with the claim filed and decided from the gate's own record and the
  * seller charged the penalty. A refunded order's pass no longer opens the door, a code Lummy never
  * sold is left to the organiser, and two scans of one pass in the same second let one in. When the
- * server takes QRIS, a QRIS order refunded at the gate also shows it on the public ledger.
+ * server takes QRIS, a QRIS order is refused and refunded at the gate the same way.
  *
  * The accounts are made for the run and signed in with an admin link (no email, no demo key);
  * everything it made is deleted at the end. It writes to the database the server uses, so run it
@@ -17,7 +17,6 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Browser, type BrowserContext } from "playwright-core";
-import { keccak256, toHex } from "viem";
 import type { Database } from "../src/lib/supabase/types";
 import { loadTarget } from "./lib/target-env.mjs";
 import { openSignInLink } from "./lib/confirm.mjs";
@@ -208,7 +207,7 @@ async function main() {
       JSON.stringify(both)
     );
 
-    // --- A QRIS order refunded at the gate shows it on the public ledger (when the server takes QRIS).
+    // --- A QRIS order is refunded at the gate the same way (when the server takes QRIS).
     const config = await (await fetch(`${BASE}/api/payments`)).json().catch(() => ({}));
     if (config.enabled) {
       const hold = await api(buyerCtx, "POST", "/api/payments", { listingId: LISTINGS[2], quantity: 1 });
@@ -216,27 +215,10 @@ async function main() {
       const o3 = String(paid.body.orderId ?? "");
       if (o3) orderIds.push(o3);
       check("a QRIS order is paid", paid.status === 200 && paid.body.status === "paid" && !!o3, JSON.stringify(paid));
-      const record = keccak256(toHex(`lummy:order:${o3}`));
-      const history = async () => (await (await fetch(`${BASE}/api/chain/history/${record}`)).json().catch(() => ({}))) as {
-        live?: { status?: string };
-        events?: { kind: string; toBuyer?: string }[];
-      };
-      // The record opens a moment after the payment; the refund has to follow it there.
-      for (let i = 0; i < 40 && (await admin.from("orders").select("ledger_status").eq("id", o3).single()).data?.ledger_status !== "Open"; i++) await sleep(1500);
       await api(staffCtx, "POST", "/api/gate", { action: "copy", eventId: EVENT, orderId: o3, gate: "Gate 3" });
       const r3 = (await door(await passOf(o3))).body as Outcome;
       check("its pass is refused after a copy and the buyer refunded", r3.result === "refused" && r3.refund?.amount === PRICE, JSON.stringify(r3));
-      let h = await history();
-      for (let i = 0; i < 40 && h.live?.status !== "Refunded"; i++) {
-        await sleep(1500);
-        h = await history();
-      }
-      const ruled = h.events?.find((e) => e.kind === "Resolved");
-      check(
-        "and the public record shows the claim and the refund",
-        h.live?.status === "Refunded" && !!h.events?.some((e) => e.kind === "DisputeRaised") && ruled?.toBuyer === String(PRICE),
-        JSON.stringify(h).slice(0, 300)
-      );
+      check("and the QRIS order is refunded", (await order(o3))?.escrow_status === "Refunded", JSON.stringify(await order(o3)));
     }
 
     // --- The door's own count.
@@ -250,7 +232,7 @@ async function main() {
   } catch (e) {
     check("check ran to the end", false, (e as Error).message.split("\n")[0].slice(0, 200));
   } finally {
-    // The QRIS order's ledger sync may still be landing: let it settle, then remove everything.
+    // A QRIS webhook may still be landing: let it settle, then remove everything.
     await sleep(3000);
     for (let round = 0; round < 3; round++) {
       await admin.from("orders").delete().in("listing_id", LISTINGS);

@@ -19,7 +19,7 @@ export type DbEscrowStatus = Database["public"]["Enums"]["escrow_status"];
 /** Escrow states that still hold the money. */
 export const HELD: DbEscrowStatus[] = ["Listed", "Funded", "DisputeWindow"];
 
-/** The contract's states, in the four the app speaks. */
+/** The stored escrow states, in the four the app speaks. */
 export function escrowStatusOf(status: DbEscrowStatus, disputed: boolean): EscrowStatus {
   if (status === "Released") return "RELEASED";
   if (status === "Refunded" || status === "Cancelled") return "REFUNDED";
@@ -28,8 +28,6 @@ export function escrowStatusOf(status: DbEscrowStatus, disputed: boolean): Escro
 
 const evidenceOf = (v: Json | null): DisputeEvidence | undefined =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as unknown as DisputeEvidence) : undefined;
-
-const unix = (iso: string | null) => (iso ? Math.floor(new Date(iso).getTime() / 1000) : undefined);
 
 function disputeOf(raw: OrderRow["disputes"]): Dispute | undefined {
   const d = Array.isArray(raw) ? raw[0] : raw;
@@ -57,35 +55,6 @@ function disputeOf(raw: OrderRow["disputes"]): Dispute | undefined {
 }
 
 export function orderFromRow(r: OrderRow): Order {
-  const onchain =
-    r.onchain_listing_id && r.contract_address && r.onchain_price && r.event_ends_at && r.tx_create && r.tx_fund && r.tx_handover
-      ? {
-          listingId: r.onchain_listing_id,
-          chainId: r.chain_id ?? undefined,
-          escrow: r.contract_address,
-          price: r.onchain_price,
-          eventEndsAt: unix(r.event_ends_at)!,
-          deadline: unix(r.dispute_deadline),
-          txs: {
-            create: r.tx_create,
-            fund: r.tx_fund,
-            handover: r.tx_handover,
-            settle: r.tx_settle ?? undefined,
-            withdrawals: r.tx_withdrawals,
-          },
-        }
-      : undefined;
-  // Paid by QRIS: the public record follows it. Orders paid before the ledger existed have none.
-  const ledger: Order["ledger"] =
-    !r.payment_id || r.ledger_status === "Skipped"
-      ? undefined
-      : {
-          id: r.ledger_id ?? undefined,
-          contract: r.ledger_contract ?? undefined,
-          chainId: r.ledger_chain_id ?? undefined,
-          status: r.ledger_status === "Open" || r.ledger_status === "Released" || r.ledger_status === "Refunded" ? r.ledger_status : "Pending",
-          stuck: r.ledger_error ? true : undefined,
-        };
   return {
     id: r.id,
     listingId: r.listing_id ?? "",
@@ -99,9 +68,6 @@ export function orderFromRow(r: OrderRow): Order {
     amount: r.amount,
     gateKtp: r.gate_ktp,
     escrowStatus: escrowStatusOf(r.escrow_status, r.disputed),
-    chain: onchain,
-    ledger,
-    ...(r.rail === "usdc" ? { currency: "USDC" as const, buyerWallet: r.buyer_wallet ?? undefined } : {}),
     createdAtISO: r.created_at,
     eventEndedAtISO: r.event_ended_at ?? undefined,
     eventEndsAtISO: r.event_ends_at ?? undefined,
@@ -129,7 +95,7 @@ const H = 3_600_000;
 /**
  * The other direction, for orders the server writes whole: the demo accounts' seed. Links to an
  * event or listing are kept only when that row exists (past tour stops have none). Payment on
- * these is simulated, so the chain columns stay empty.
+ * these is simulated.
  */
 export function rowsFromOrder(
   o: Order,

@@ -8,19 +8,15 @@
 //   location: where the venue is, for the location check on claim photos (docs/config/05).
 //   letter_template: the organiser's own letter of authorisation, an official https link or null
 //     (tasks 12.2); the ticket page offers it beside Lummy's letter.
-// On a chain order the contract acts first and the database records it. Both are safe to press
-// again: a run that reaches its time budget leaves the rest for the next one, and finished orders
-// are never touched twice.
-import type { Hex } from "viem";
+// Both are safe to press again: a run that reaches its time budget leaves the rest for the next one,
+// and finished orders are never touched twice.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
-import { chainError, operatorFor, postpone, readListing, settle } from "@/lib/chain/server";
 import { notifyShowCancelled } from "@/lib/email/notify";
 import { emailDeadline } from "@/lib/email/send";
 import { inIndonesia, parseLocation } from "@/lib/events/location";
 import { officialUrl } from "@/lib/events/requests";
-import { queueLedgerSync } from "@/lib/orders/ledger";
 import { closeHoldsOfEvent } from "@/lib/payments/checkout";
 import { DISPUTE_WINDOW_H, EVENT_DURATION_H } from "@/lib/mock/escrow";
 import { HELD, ORDER_SELECT, orderFromRow, type OrderRow } from "@/lib/orders/map";
@@ -154,34 +150,9 @@ async function cancel(admin: Admin, id: string, staffId: string) {
       continue;
     }
     const order = orderFromRow(row);
-    let tx: { tx: string; withdrawals: string[] } | null = null;
-    if (order.chain) {
-      const op = operatorFor(order.chain.chainId);
-      if (!op) {
-        failures.push("mode chain mati: kunci operator belum diset");
-        continue;
-      }
-      try {
-        tx = await settle(op, order.chain.listingId as Hex, "refund");
-      } catch (e) {
-        // A connection dropped after the refund went through still reads as an error: the chain
-        // decides. The contract refuses once the window has closed: that order is left for a person.
-        const live = await readListing(op, order.chain.listingId as Hex).catch(() => null);
-        if (live?.status !== "Refunded") {
-          failures.push(chainError(e));
-          continue;
-        }
-        console.error("[events] refund went through on chain, its reply was lost:", row.id, chainError(e));
-      }
-    }
     const done = await admin
       .from("orders")
-      .update({
-        escrow_status: "Refunded",
-        auto_refund_reason: "EVENT_CANCELLED",
-        event_status: "cancelled",
-        ...(tx ? { tx_settle: tx.tx, tx_withdrawals: tx.withdrawals } : {}),
-      })
+      .update({ escrow_status: "Refunded", auto_refund_reason: "EVENT_CANCELLED", event_status: "cancelled" })
       .eq("id", row.id)
       .in("escrow_status", HELD)
       .select("id");
@@ -192,7 +163,6 @@ async function cancel(admin: Admin, id: string, staffId: string) {
     if (!done.data.length) continue; // settled by someone else in the meantime
     refunded++;
     toTell.push(row.id);
-    if (row.payment_id) queueLedgerSync(admin, row.id);
     // A claim still open on it is closed the same way: refunded in full, no penalty.
     if (order.dispute && !order.dispute.verdict) {
       await admin
@@ -265,32 +235,14 @@ async function postponeShow(admin: Admin, id: string, startsAtRaw: unknown) {
       remaining++;
       continue;
     }
-    const order = orderFromRow(row);
-    // The contract keeps whole seconds.
-    const end = order.chain ? Math.floor(endsAt / 1000) * 1000 : endsAt;
+    const end = endsAt;
     if (row.event_ends_at && new Date(row.event_ends_at).getTime() >= end) continue;
-    let deadline: number;
-    if (order.chain) {
-      const op = operatorFor(order.chain.chainId);
-      if (!op) {
-        failures.push("mode chain mati: kunci operator belum diset");
-        continue;
-      }
-      try {
-        deadline = (await postpone(op, order.chain.listingId as Hex, end / 1000)).deadline * 1000;
-      } catch (e) {
-        // The contract refuses once the window has closed in silence: that order pays out as it stands.
-        failures.push(chainError(e));
-        continue;
-      }
-    } else {
-      // The contract's rule (decision G): a window that closed in silence is not reopened.
-      if (!row.disputed && row.dispute_deadline && Date.now() > new Date(row.dispute_deadline).getTime()) {
-        failures.push("WindowClosed");
-        continue;
-      }
-      deadline = end + DISPUTE_WINDOW_H * H;
+    // Decision G: a window that closed in silence is not reopened.
+    if (!row.disputed && row.dispute_deadline && Date.now() > new Date(row.dispute_deadline).getTime()) {
+      failures.push("WindowClosed");
+      continue;
     }
+    const deadline = end + DISPUTE_WINDOW_H * H;
     const r = await admin
       .from("orders")
       .update({ event_date: iso(startsAt), event_ends_at: iso(end), dispute_deadline: iso(deadline), event_status: "postponed" })
@@ -301,10 +253,7 @@ async function postponeShow(admin: Admin, id: string, startsAtRaw: unknown) {
       failures.push(r.error.message);
       continue;
     }
-    if (r.data.length) {
-      moved++;
-      if (row.payment_id) queueLedgerSync(admin, row.id);
-    }
+    if (r.data.length) moved++;
   }
   if (failures.length) console.error(`[events] ${id} postponed; orders that did not move:`, failures);
 

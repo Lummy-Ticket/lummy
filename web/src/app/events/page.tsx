@@ -25,9 +25,8 @@ function catalogueView(onSale: EventItem[]) {
   // Soonest first, the way people plan.
   const events = [...onSale].sort(realShowsFirst);
   // Round the bounds outward so the handles land on tidy numbers. An event with nothing
-  // on sale has no price (0), so it does not drag the lower bound down. The filter is in rupiah:
-  // shows priced in USDC stay out of its bounds.
-  const priced = events.filter((e) => e.currency !== "USDC").map((e) => e.fromPrice).filter((p) => p > 0);
+  // on sale has no price (0), so it does not drag the lower bound down.
+  const priced = events.map((e) => e.fromPrice).filter((p) => p > 0);
   return {
     events,
     categories: ["All", ...Array.from(new Set(events.map((e) => e.category)))],
@@ -57,25 +56,14 @@ function EventsInner() {
     return events.filter((e) => {
       const matchCity = city === ALL_CITIES || e.city === city;
       const matchQ = matchesSearch(e, query);
-      // With the full range selected, events with nothing on sale stay visible too, and so do
-      // shows priced in USDC; a narrower rupiah range leaves those out.
+      // With the full range selected, events with nothing on sale stay visible too; a narrower
+      // range leaves those out.
       const fullRange = price[0] <= PRICE_MIN && price[1] >= PRICE_MAX;
-      const matchPrice = fullRange || (e.currency !== "USDC" && e.fromPrice >= price[0] && e.fromPrice <= price[1]);
+      const matchPrice = fullRange || (e.fromPrice >= price[0] && e.fromPrice <= price[1]);
       return matchCity && matchQ && matchPrice;
     });
   }, [events, PRICE_MIN, PRICE_MAX, query, city, price]);
   const filtered = cat === "All" ? base : base.filter((e) => e.category === cat);
-  // The price filter is in rupiah, so a narrowed range leaves the USDC shows out; say how many.
-  const usdcHidden = useMemo(() => {
-    if (price[0] <= PRICE_MIN && price[1] >= PRICE_MAX) return 0;
-    return events.filter(
-      (e) =>
-        e.currency === "USDC" &&
-        (city === ALL_CITIES || e.city === city) &&
-        (cat === "All" || e.category === cat) &&
-        matchesSearch(e, query)
-    ).length;
-  }, [events, PRICE_MIN, PRICE_MAX, price, query, city, cat]);
   const countOf = (c: string) => base.filter((e) => e.category === c).length;
 
   const filtering = query.trim() !== "" || cat !== "All" || city !== ALL_CITIES || price[0] > PRICE_MIN || price[1] < PRICE_MAX;
@@ -170,16 +158,6 @@ function EventsInner() {
         </div>
       </div>
 
-      {usdcHidden > 0 && (
-        <p data-usdc-hidden className="-mt-3 mb-5 text-sm text-neutral-gray">
-          {usdcHidden === 1
-            ? t("1 show priced in USDC is not in the rupiah price range. ", "1 acara yang dihargai USDC tidak masuk rentang harga rupiah. ")
-            : t(`${usdcHidden} shows priced in USDC are not in the rupiah price range. `, `${usdcHidden} acara yang dihargai USDC tidak masuk rentang harga rupiah. `)}
-          <button type="button" onClick={() => setPrice([PRICE_MIN, PRICE_MAX])} className="font-medium text-lummy-500 hover:underline cursor-pointer">
-            {t("Show any price", "Tampilkan semua harga")}
-          </button>
-        </p>
-      )}
 
       {/* Read by screen readers only: the event cards are h3 (as on home, under a section h2), and a
           page jumping from h1 to h3 reads as missing content (UX review 5 Nov 2026, A5) */}
@@ -203,7 +181,6 @@ function EventsInner() {
               redirect={`/events/${e.id}`}
               soldOut={e.soldOut}
               fromPrice={e.fromPrice}
-              currency={e.currency}
               listingCount={e.listingCount}
             />
           ))}

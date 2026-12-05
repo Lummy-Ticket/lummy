@@ -3,14 +3,13 @@
 import type React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Wallet } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { HeroSearch } from "./HeroSearch";
-import { useActiveLang, useT } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import { Notch } from "@/components/ui/notch";
 import { CAP_PCT, useUser } from "@/lib/mock";
 import { useHydrated } from "@/lib/access";
 import { TEST_MODE } from "@/components/layout/TestModeNotice";
-import { FEATURES } from "@/lib/features";
 
 // Background of the hero section. The notches reuse it so they read as bites taken out
 // of the ticket rather than circles drawn on top of it.
@@ -21,7 +20,6 @@ const NOTCH = `w-9 h-9 border-2 border-primary-navy ${BG}`;
 // search; the stub carries the terms, the way a real ticket prints section, row and seat.
 export function Hero({ quickCats }: { quickCats: string[] }) {
   const t = useT();
-  const lang = useActiveLang();
   const user = useUser((s) => s.user);
   // The stored user only after hydration, so the server and the first client render agree.
   const me = useHydrated() ? user : null;
@@ -66,32 +64,6 @@ export function Hero({ quickCats }: { quickCats: string[] }) {
                   "Penjual baru dibayar setelah acara selesai. Ditolak di gate dengan bukti? Uangmu kembali."
                 )}
               </p>
-              {/* The second rail (tasks/founder-house-usdc.md), in the first screen for a visitor
-                  reading English, who is the likelier buyer for a show abroad. A visitor reading
-                  Indonesian meets it beside the shows abroad on this page instead: wallet, signatures
-                  and gas in the first screen read as crypto to a fan paying in rupiah (decision 2,
-                  UX review 5 Nov 2026). */}
-              {FEATURES.showcase && lang === "en" && (
-                <p data-hero-usdc className="lm-in -mt-3 flex items-start gap-2 text-sm text-neutral-gray max-w-md" style={{ "--d": "300ms" } as React.CSSProperties}>
-                  <Wallet aria-hidden className="w-4 h-4 text-primary-navy shrink-0 mt-0.5" />
-                  {t(
-                    "Shows abroad: pay test USDC from your own wallet. Two signatures, no gas to pay.",
-                    "Acara di luar negeri: bayar USDC uji dari wallet-mu sendiri. Dua tanda tangan, tanpa bayar gas."
-                  )}
-                </p>
-              )}
-              {/* The door to what was built at NEAR HACKATHON (11 Nov 2026): the video and the X post end
-                  on lummy.id, and from this page the NEAR features were out of reach, since they are
-                  closed to everyone but the team. English only, as the line above, and for the same reason. */}
-              {FEATURES.showcase && lang === "en" && (
-                <Link href="/near" data-hero-near className="lm-in -mt-3 group inline-flex flex-wrap items-center gap-x-1.5 text-sm text-neutral-gray hover:text-primary-navy transition w-fit" style={{ "--d": "320ms" } as React.CSSProperties}>
-                  {t("Built at NEAR HACKATHON:", "Dibuat di NEAR HACKATHON:")}
-                  <span className="font-semibold text-primary-navy inline-flex items-center gap-1">
-                    {t("pay from any chain, and a ticket check you can verify", "bayar dari chain mana pun, dan cek tiket yang bisa diverifikasi")}
-                    <ArrowRight className="w-4 h-4 transition group-hover:translate-x-1" />
-                  </span>
-                </Link>
-              )}
               <div className="lm-in" style={{ "--d": "340ms" } as React.CSSProperties}>
                 <HeroSearch quickCats={quickCats} />
               </div>

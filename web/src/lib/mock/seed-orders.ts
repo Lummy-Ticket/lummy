@@ -28,7 +28,7 @@ const SAMPLE_SELLER = (() => {
 })();
 
 export function seedOrders(now: number = Date.now()): Order[] {
-  const shows = seedEvents().filter((e) => (e.currency ?? "IDR") === "IDR");
+  const shows = seedEvents();
   const listingsOf = (e: SeedEvent) => SEED_LISTINGS.filter((l) => l.eventId === e.id);
   const order = (id: string, e: SeedEvent, l: Listing, quantity: number, rest: Partial<Order> & Pick<Order, "escrowStatus" | "createdAtISO">): Order => ({
     id,

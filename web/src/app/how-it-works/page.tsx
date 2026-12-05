@@ -3,9 +3,8 @@
 import type React from "react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import {
-  ArrowRight, Banknote, CalendarClock, CalendarX, ExternalLink, Eye, FileText, FileUp, Flag, Landmark, Lock, PackageX, QrCode, Repeat,
+  ArrowRight, Banknote, CalendarClock, CalendarX, FileText, FileUp, Flag, Landmark, Lock, PackageX, QrCode, Repeat,
   ScanLine, Search, ShieldAlert, Tag, Timer, TrendingUp, XCircle, FileWarning, Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,18 +15,9 @@ import { StepTimeline, MiniTrack, TONE_CHIP, type Step } from "@/components/how/
 import { Faq, type FaqItem } from "@/components/how/Faq";
 import { cn } from "@/lib/utils";
 import { useFormatters, useT } from "@/lib/i18n";
-import { CAP_PCT, FLOOR_PCT, DISPUTE_WINDOW_H, LATE_LISTING_H, SELLER_PENALTY_PCT, MATERAI, platformFee, explorerAddr } from "@/lib/mock";
-import { DEPLOYMENTS, LEDGERS } from "@/lib/chain/deployments";
+import { CAP_PCT, FLOOR_PCT, DISPUTE_WINDOW_H, LATE_LISTING_H, SELLER_PENALTY_PCT, MATERAI, platformFee } from "@/lib/mock";
 import { FEATURES } from "@/lib/features";
 import { TEST_MODE } from "@/components/layout/TestModeNotice";
-
-// The contracts on Arbitrum Sepolia: the escrow that holds USDC, and the ledger that records each
-// QRIS order. The escrow's claim window is short on purpose, so a demo runs to the end.
-const ESCROW = DEPLOYMENTS[421614]?.escrow;
-const LEDGER = LEDGERS[421614]?.ledger;
-// The escrow on Arbitrum One, where orders paid through NEAR Intents lock real USDC (the team's own for now).
-const MAINNET_ESCROW = DEPLOYMENTS[42161]?.escrow;
-const TESTNET_WINDOW_MIN = Math.round((DEPLOYMENTS[421614]?.disputeWindow ?? 600) / 60);
 
 // One ticket, followed from both sides: the buyer's order and the seller's listing are the
 // same sale, so the numbers on the two tabs agree. Illustrative, and computed with the
@@ -182,8 +172,6 @@ export default function HowItWorks() {
     },
     {
       Icon: QrCode,
-      // The rupiah path only, as most buyers meet it; how a show abroad is paid in USDC is in the
-      // "Two ways to pay" cards right after the steps (decision 3, UX review 5 Nov 2026).
       title: t("Pay with QRIS", "Bayar pakai QRIS"),
       body: t(
         FEATURES.eStamp
@@ -192,7 +180,7 @@ export default function HowItWorks() {
         FEATURES.eStamp
           ? "Bayar dalam rupiah dari aplikasi bank atau e-wallet apa pun. Xendit, penyedia pembayaran kami, menahan harga tiketnya (untuk sekarang di mode uji) sampai acara, jadi penjual belum dibayar. Biaya layanan dan e-meterai tampil sebelum kamu bayar."
           : "Bayar dalam rupiah dari aplikasi bank atau e-wallet apa pun. Xendit, penyedia pembayaran kami, menahan harga tiketnya (untuk sekarang di mode uji) sampai acara, jadi penjual belum dibayar. Biaya layanan tampil sebelum kamu bayar."
-      ) + (FEATURES.showcase ? t(" A show abroad is paid in USDC instead (below).", " Acara di luar negeri dibayar dengan USDC (di bawah).") : ""),
+      ),
       state: t("Held", "Ditahan"),
       tone: "held",
     },
@@ -236,9 +224,8 @@ export default function HowItWorks() {
             `${DISPUTE_WINDOW_H} jam setelah acara, kalau tidak ada masalah, escrow membayar penjual dengan sendirinya. Tidak perlu persetujuan siapa pun.`
           )
         : t(
-            // The USDC payout on chain is told in the "Two ways to pay" card (decision 3, 5 Nov 2026)
-            `${DISPUTE_WINDOW_H} hours after the show, if nobody raised a problem, the money is released to the seller without anyone approving it. For now that release is recorded publicly, and bank payouts start with real money.`,
-            `${DISPUTE_WINDOW_H} jam setelah acara, kalau tidak ada masalah, dananya dilepas untuk penjual tanpa perlu persetujuan siapa pun. Untuk sekarang pelepasan itu dicatat publik, dan pencairan ke rekening dimulai saat ada uang sungguhan.`
+            `${DISPUTE_WINDOW_H} hours after the show, if nobody raised a problem, the money is released to the seller without anyone approving it. For now that release is only recorded, and bank payouts start with real money.`,
+            `${DISPUTE_WINDOW_H} jam setelah acara, kalau tidak ada masalah, dananya dilepas untuk penjual tanpa perlu persetujuan siapa pun. Untuk sekarang pelepasan itu baru dicatat, dan pencairan ke rekening dimulai saat ada uang sungguhan.`
           ),
       state: FEATURES.payouts ? t("Paid to the seller", "Cair ke penjual") : t("Released to the seller", "Dilepas untuk penjual"),
       tone: "done",
@@ -253,27 +240,6 @@ export default function HowItWorks() {
   ];
   const buyTrackAt = [-1, 1, 1, 2, 3];
   const buyTrack = [t("Paid", "Dibayar"), t("Held", "Ditahan"), t("Show over", "Acara selesai"), FEATURES.payouts ? t("Seller paid", "Penjual dibayar") : t("Released", "Dilepas")];
-
-  // The show picks the rail (tasks/founder-house-usdc.md): crypto is no legal payment in
-  // Indonesia, so shows there take rupiah, and shows abroad take USDC. Both run on test money.
-  const rails = [
-    {
-      Icon: QrCode,
-      title: t("Shows in Indonesia: QRIS", "Acara di Indonesia: QRIS"),
-      body: t(
-        `Any banking or e-wallet app can pay it, in rupiah. Xendit, a licensed payment company, holds the money until the show; each step is recorded publicly on Arbitrum. Service fee 5%, at least ${formatIDR(25_000)}. For now QRIS runs in Xendit's test mode, so no real money moves.`,
-        `Aplikasi bank atau e-wallet apa pun bisa membayarnya, dalam rupiah. Xendit, perusahaan pembayaran berlisensi, memegang dananya sampai acara; tiap langkahnya tercatat publik di Arbitrum. Biaya layanan 5%, minimal ${formatIDR(25_000)}. Untuk sekarang QRIS berjalan di mode uji Xendit, jadi tidak ada uang sungguhan yang berpindah.`
-      ),
-    },
-    {
-      Icon: Wallet,
-      title: t("Shows abroad: USDC", "Acara di luar negeri: USDC"),
-      body: t(
-        `Pay from your own wallet. You sign twice, Lummy pays the gas, and the USDC is locked in the escrow contract on Arbitrum, which releases it to the seller on chain once the claim window has passed. Holding something else on another chain? Through NEAR Intents the checkout takes 15 assets on 9 chains and delivers exactly the price into the same kind of escrow on Arbitrum One, in real USDC; that rail is open to the team's accounts only for now. Everyone else pays in test USDC on Arbitrum Sepolia: no real money, no service fee, and a claim window of ${TESTNET_WINDOW_MIN} minutes there instead of ${DISPUTE_WINDOW_H} hours.`,
-        `Bayar dari wallet-mu sendiri. Kamu tanda tangan dua kali, gas dibayar Lummy, dan USDC-nya dikunci di kontrak escrow di Arbitrum, yang melepasnya untuk penjual di chain begitu masa klaim lewat. Pegang aset lain di chain lain? Lewat NEAR Intents, checkout menerima 15 aset di 9 chain dan mengantar tepat seharga tiket ke escrow yang sama jenisnya di Arbitrum One, dalam USDC sungguhan; jalur itu untuk sekarang hanya dibuka bagi akun tim. Yang lain membayar dengan USDC uji di Arbitrum Sepolia: bukan uang sungguhan, tanpa biaya layanan, dan masa klaimnya ${TESTNET_WINDOW_MIN} menit di sana, bukan ${DISPUTE_WINDOW_H} jam.`
-      ),
-    },
-  ];
 
   const coverage: FaqItem[] = [
     {
@@ -391,15 +357,15 @@ export default function HowItWorks() {
     {
       Icon: Landmark,
       title: t("You get paid", "Kamu dibayar"),
-      // Until real money (FEATURES.payouts), a payout is an entry in the public ledger, not a transfer to a bank.
+      // Until real money (FEATURES.payouts), a payout is a record, not a transfer to a bank.
       body: FEATURES.payouts
         ? t(
             `${DISPUTE_WINDOW_H} hours after the show, if no claim stands, the escrow pays out to the bank account in your profile.`,
             `${DISPUTE_WINDOW_H} jam setelah acara, kalau tidak ada klaim yang terbukti, Lummy mencairkan dana ke rekening di profilmu.`
           )
         : t(
-            `${DISPUTE_WINDOW_H} hours after the show, if no claim stands, the escrow releases the money to you. Payouts to the bank account in your profile start when Lummy takes real money; until then a payout is a public record.`,
-            `${DISPUTE_WINDOW_H} jam setelah acara, kalau tidak ada klaim yang terbukti, Lummy melepas dananya untukmu. Pencairan ke rekening di profilmu dimulai saat Lummy menerima uang sungguhan; sampai saat itu, pencairan berupa catatan publik.`
+            `${DISPUTE_WINDOW_H} hours after the show, if no claim stands, the escrow releases the money to you. Payouts to the bank account in your profile start when Lummy takes real money; until then a payout is only a record.`,
+            `${DISPUTE_WINDOW_H} jam setelah acara, kalau tidak ada klaim yang terbukti, Lummy melepas dananya untukmu. Pencairan ke rekening di profilmu dimulai saat Lummy menerima uang sungguhan; sampai saat itu, pencairan baru berupa catatan.`
           ),
       state: FEATURES.payouts ? t("Paid out", "Sudah cair") : t("Released to you", "Dilepas untukmu"),
       tone: "done",
@@ -480,13 +446,7 @@ export default function HowItWorks() {
     {
       Icon: ScanLine,
       title: t("Every ticket is read", "Tiap tiket dibaca"),
-      // NEAR AI reads only for the team, and only while the hackathon showcase is on (FEATURES.showcase).
-      body: FEATURES.showcase
-        ? t(
-            "The server reads each barcode and checks how the PDF was made and changed. A suspicious file goes to a person; the machine never decides alone. With a real PDF, an AI model reads its text after names and numbers are taken out, and fills in the show and tier for you to check: Claude (Anthropic's AI), or a model inside NEAR AI's Trusted Execution Environment, where the read leaves a signed receipt anyone can check.",
-            "Server membaca tiap barcode dan memeriksa cara PDF dibuat dan diubah. File yang mencurigakan dikirim ke manusia, mesin tidak memutus sendiri. Untuk PDF asli, model AI membaca teksnya setelah nama dan nomor dibuang, lalu mengisi acara dan kategorinya untuk kamu cek: Claude (AI dari Anthropic), atau model di dalam Trusted Execution Environment NEAR AI, yang pembacaannya meninggalkan bukti bertanda tangan yang bisa dicek siapa pun."
-          )
-        : t("The server reads each barcode and checks how the PDF was made and changed. A suspicious file goes to a person; the machine never decides alone. With a real PDF, an AI model reads its text after names and numbers are taken out, and fills in the show and tier for you to check: Claude (Anthropic's AI).", "Server membaca tiap barcode dan memeriksa cara PDF dibuat dan diubah. File yang mencurigakan dikirim ke manusia, mesin tidak memutus sendiri. Untuk PDF asli, model AI membaca teksnya setelah nama dan nomor dibuang, lalu mengisi acara dan kategorinya untuk kamu cek: Claude (AI dari Anthropic)."),
+      body: t("The server reads each barcode and checks how the PDF was made and changed. A suspicious file goes to a person; the machine never decides alone. With a real PDF, an AI model reads its text after names and numbers are taken out, and fills in the show and tier for you to check: Claude (Anthropic's AI).", "Server membaca tiap barcode dan memeriksa cara PDF dibuat dan diubah. File yang mencurigakan dikirim ke manusia, mesin tidak memutus sendiri. Untuk PDF asli, model AI membaca teksnya setelah nama dan nomor dibuang, lalu mengisi acara dan kategorinya untuk kamu cek: Claude (AI dari Anthropic)."),
     },
     {
       Icon: Lock,
@@ -504,19 +464,6 @@ export default function HowItWorks() {
         "Tidak ada listing yang boleh lebih dari satu setengah kali harga asli, atau kurang dari separuhnya."
       ),
     },
-    // Only while the public ledger runs (FEATURES.ledger): with it off, nothing new is recorded there.
-    ...(FEATURES.ledger
-      ? [
-          {
-            Icon: Eye,
-            title: t("Open to checking", "Bisa dicek"),
-            body: t(
-              "Whether money is held, released or refunded is recorded publicly on Arbitrum. You can check it yourself.",
-              "Status dana (ditahan, cair, dikembalikan) tercatat publik di Arbitrum. Kamu bisa cek sendiri."
-            ),
-          },
-        ]
-      : []),
   ];
 
   const buyAside = (i: number) => (
@@ -617,33 +564,6 @@ export default function HowItWorks() {
             {/* Mobile has no side card, so the costs get their own block */}
             <section className="lg:hidden max-w-6xl mx-auto px-5 mt-12">{buyAside(1)}</section>
 
-            {/* QRIS and USDC side by side: with the shows abroad off (FEATURES.showcase), QRIS is the only way. */}
-            {FEATURES.showcase && (
-            <section data-pay-rails className="max-w-6xl mx-auto px-5 lg:px-10 mt-20 lg:mt-6">
-              <div data-reveal className="max-w-2xl">
-                <h2 className="font-bold text-2xl md:text-3xl text-neutral-black">{t("Two ways to pay", "Dua cara bayar")}</h2>
-                <p className="text-neutral-gray mt-2">
-                  {t(
-                    "Where the show is decides how you pay. For the public, both run on test money for now.",
-                    "Lokasi acara menentukan cara bayarnya. Untuk umum, dua-duanya masih memakai uang uji."
-                  )}
-                </p>
-              </div>
-              <div data-reveal="stagger" className="grid sm:grid-cols-2 gap-5 mt-8">
-                {rails.map((r) => (
-                  <TicketFeature key={r.title} Icon={r.Icon} title={r.title} body={r.body} />
-                ))}
-              </div>
-              {/* The two things built at NEAR HACKATHON live on their own page; this one only points there. */}
-              <p data-near-link className="mt-5 text-sm text-neutral-gray">
-                {t("Built at NEAR HACKATHON: ", "Dibuat di NEAR HACKATHON: ")}
-                <Link href="/near" className="text-primary-navy font-medium">
-                  {t("pay from any chain, and a ticket check you can verify", "bayar dari chain mana pun, dan cek tiket yang bisa kamu verifikasi")}
-                </Link>
-              </p>
-            </section>
-            )}
-
             <section id="coverage" className="max-w-6xl mx-auto px-5 lg:px-10 mt-20 scroll-mt-40">
               <div className="grid lg:grid-cols-[320px_minmax(0,1fr)] gap-8 lg:gap-16">
                 <div data-reveal>
@@ -698,30 +618,6 @@ export default function HowItWorks() {
             <TicketFeature key={c.title} Icon={c.Icon} title={c.title} body={c.body} />
           ))}
         </div>
-        {/* "Open to checking" holds only if the reader can get there in one tap. */}
-        {FEATURES.showcase && (ESCROW || LEDGER) && (
-          <p data-audit-links className="mt-5 text-sm text-neutral-gray flex flex-wrap gap-x-5 gap-y-2">
-            <span>{t("Check it yourself on Arbiscan:", "Cek sendiri di Arbiscan:")}</span>
-            {ESCROW && (
-              <a href={explorerAddr(ESCROW)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary-navy font-medium">
-                {t("LummyEscrow, holding USDC", "LummyEscrow, yang menahan USDC")} <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-            {LEDGER && (
-              <a href={explorerAddr(LEDGER)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary-navy font-medium">
-                {t("LummyLedger, recording QRIS orders", "LummyLedger, yang mencatat pesanan QRIS")} <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-            {MAINNET_ESCROW && (
-              <a href={`https://arbiscan.io/address/${MAINNET_ESCROW}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary-navy font-medium">
-                {t("LummyEscrow on Arbitrum One (real USDC, the team's own orders)", "LummyEscrow di Arbitrum One (USDC sungguhan, pesanan tim sendiri)")} <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-            <Link href="/proof" data-proof-link className="inline-flex items-center gap-1 text-primary-navy font-medium">
-              {t("Every order in that escrow", "Semua pesanan di escrow itu")}
-            </Link>
-          </p>
-        )}
       </section>
 
       <section data-reveal className="max-w-6xl mx-auto px-5 lg:px-10 mt-20">

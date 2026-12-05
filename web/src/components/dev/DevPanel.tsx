@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { useUser, type Role } from "@/lib/mock";
 import { useHydrated } from "@/lib/access";
 import { useT } from "@/lib/i18n";
-import { demoPrefs, useChainInfo } from "@/lib/chain/client";
+import { demoPrefs } from "@/lib/demo-prefs";
 import { openDemoAccount, resetDemoAccounts, useDemoAccounts, type DemoAccountsInfo } from "@/lib/demo-client";
 import { useCatalogue } from "@/lib/catalogue";
 import { supabaseBrowser } from "@/lib/supabase/browser";
@@ -31,9 +31,9 @@ function Toggle({ label, checked, onChange, small }: { label: string; checked: b
 
 /**
  * Presenter tools are chosen per device, so visitors and the rehearsal scripts stay on sample data
- * and sample personas. Only a presenter who switches them on (and, on lummy.id, holds the demo
- * key) sends real testnet transactions or signs in to the demo accounts in the database. Each
- * tool hides itself when the server cannot offer it.
+ * and sample personas. Only a presenter who switches them on (and, where the server asks for it,
+ * holds the demo key) signs in to the demo accounts in the database. The tool hides itself when
+ * the server cannot offer it.
  *
  * Mounted only after hydration, so every preference is read from this browser, not the server.
  */
@@ -44,20 +44,14 @@ function Panel({ onClose, accounts }: { onClose: () => void; accounts: DemoAccou
   const login = useUser((s) => s.login);
   const logout = useUser((s) => s.logout);
   const catalogueSource = useCatalogue().source;
-  const chain = useChainInfo();
-  const [chainOn, setChainOn] = useState(() => demoPrefs.chainOn());
-  const [ended, setEnded] = useState(() => demoPrefs.eventEnded());
   const [accountsOn, setAccountsOn] = useState(() => demoPrefs.accountsOn());
   const [key, setKey] = useState(() => demoPrefs.key());
   const [busy, setBusy] = useState<Role | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  const chainShown = !!chain?.readable && chain.writeMode !== "off";
   const accountsShown = !!accounts?.available;
-  const needsKey =
-    (chainShown && chainOn && chain?.writeMode === "key") || (accountsShown && accountsOn && accounts?.mode === "key");
-  const chainReady = chainShown && chainOn && (chain?.writeMode === "open" || !!key);
+  const needsKey = accountsShown && accountsOn && accounts?.mode === "key";
   const accountsReady = accountsShown && accountsOn && (accounts?.mode === "open" || !!key);
   // Until the server has said whether it offers demo accounts, a click could land on the wrong
   // kind of persona, so the buttons wait.
@@ -102,8 +96,6 @@ function Panel({ onClose, accounts }: { onClose: () => void; accounts: DemoAccou
       return;
     }
     toast.success(t("Demo reset: catalogue restored, one order in every phase.", "Demo direset: katalog pulih, satu pesanan di tiap fase."));
-    if (res.escrowsKept)
-      toast.error(t(`Escrows the contract would not close: ${res.escrowsKept}. Their orders stay.`, `Escrow yang tidak bisa ditutup kontrak: ${res.escrowsKept}. Pesanannya dibiarkan.`));
     // Open pages still hold the old orders and catalogue; a fresh load shows the reset.
     setTimeout(() => window.location.reload(), 900);
   };
@@ -120,8 +112,8 @@ function Panel({ onClose, accounts }: { onClose: () => void; accounts: DemoAccou
       </div>
       <p className="text-xs text-neutral-gray mb-1">
         {t(
-          "Sample personas keep orders in this browser. Accounts save them to the database; chain mode makes the escrow real on testnet.",
-          "Persona contoh menyimpan pesanan di browser ini. Akun menyimpannya di database; mode chain membuat escrow-nya sungguhan di testnet."
+          "Sample personas keep orders in this browser. Demo accounts save them to the database.",
+          "Persona contoh menyimpan pesanan di browser ini. Akun demo menyimpannya di database."
         )}
       </p>
       <p className="text-xs text-neutral-gray mb-3" data-catalogue-source={catalogueSource}>
@@ -130,32 +122,13 @@ function Panel({ onClose, accounts }: { onClose: () => void; accounts: DemoAccou
           : t("Catalogue: sample data.", "Katalog: data contoh.")}
       </p>
 
-      {(chainShown || accountsShown) && (
+      {accountsShown && (
         <div className="mb-3 rounded-xl border border-neutral-light-gray-1 p-2.5 flex flex-col gap-2">
-          {accountsShown && (
-            <Toggle
-              label={t("Personas sign in to demo accounts", "Persona masuk ke akun demo")}
-              checked={accountsOn}
-              onChange={(v) => { setAccountsOn(v); demoPrefs.setAccountsOn(v); }}
-            />
-          )}
-          {chainShown && (
-            <div>
-              <Toggle
-                label={t("Real testnet transactions", "Transaksi testnet sungguhan")}
-                checked={chainOn}
-                onChange={(v) => { setChainOn(v); demoPrefs.setChainOn(v); }}
-              />
-              {chainOn && (
-                <Toggle
-                  small
-                  label={t("Treat the show as over (window starts at checkout)", "Anggap acara sudah selesai (window mulai saat checkout)")}
-                  checked={ended}
-                  onChange={(v) => { setEnded(v); demoPrefs.setEventEnded(v); }}
-                />
-              )}
-            </div>
-          )}
+          <Toggle
+            label={t("Personas sign in to demo accounts", "Persona masuk ke akun demo")}
+            checked={accountsOn}
+            onChange={(v) => { setAccountsOn(v); demoPrefs.setAccountsOn(v); }}
+          />
           {needsKey && (
             <input
               type="password"
@@ -179,13 +152,6 @@ function Panel({ onClose, accounts }: { onClose: () => void; accounts: DemoAccou
               {resetting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Database className="w-3 h-3" />}
               {confirmReset ? t("Sure? Deletes the demo accounts' orders", "Yakin? Pesanan akun demo dihapus") : t("Reset demo accounts", "Reset akun demo")}
             </button>
-          )}
-          {chainShown && (
-            <p className="text-[11px] text-neutral-gray">
-              {chainReady
-                ? t("New checkouts lock test USDC in the escrow on Arbitrum Sepolia.", "Checkout baru mengunci USDC testnet di escrow Arbitrum Sepolia.")
-                : t("Chain off: payments are simulated.", "Chain mati: pembayaran disimulasikan.")}
-            </p>
           )}
         </div>
       )}

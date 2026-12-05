@@ -29,9 +29,6 @@ const PHOTOS: Record<string, { image: string; imageCredit: string }> = {
   "ev-men-i-trust": { image: "/assets/events/ev-men-i-trust.jpg", imageCredit: "Photo: Justin Higuchi, CC BY 2.0, via Wikimedia Commons" },
   "ev-simple-plan": { image: "/assets/events/ev-simple-plan.jpg", imageCredit: "Photo: Alfred Nitsch, CC BY-SA 4.0, via Wikimedia Commons" },
   "ev-dwp-2026": { image: "/assets/events/ev-dwp-2026.jpg", imageCredit: "Photo of JIExpo Kemayoran: Midori, CC BY 3.0, via Wikimedia Commons" },
-  "ev-bbw-2026": { image: "/assets/events/ev-bbw-2026.jpg", imageCredit: "Photo of the convention centre: กสิณธร ราชโอรส, CC BY-SA 4.0, via Wikimedia Commons" },
-  "ev-devcon-8": { image: "/assets/events/ev-devcon-8.jpg", imageCredit: "Photo of the Jio World Centre: Fuzheado, CC0, via Wikimedia Commons" },
-  "ev-sbw-2026": { image: "/assets/events/ev-sbw-2026.jpg", imageCredit: "Photo of Marina Bay: Dietmar Rabich, CC BY-SA 4.0, via Wikimedia Commons" },
   "ev-nflying-jakarta": { image: "/assets/events/ev-nflying-jakarta.jpg", imageCredit: "Photo: 뉴스인스타 (NewsInStar), CC BY 3.0, via Wikimedia Commons" },
   "ev-lalala-jakarta": { image: "/assets/events/ev-lalala-jakarta.jpg", imageCredit: "Photo of Olivia Dean: Harald Krichel, CC BY-SA 4.0, via Wikimedia Commons" },
   "ev-westlife-jakarta": { image: "/assets/events/ev-westlife-jakarta.jpg", imageCredit: "Photo of a Westlife concert: Siztrust, CC BY-SA 3.0, via Wikimedia Commons" },
@@ -55,9 +52,6 @@ export const SEARCH_KEYWORDS: Record<string, string> = {
   "ev-5sos-jakarta": "5sos",
   "ev-boyz-dewa": "boyz 2 men boys dewa19",
   "ev-dwp-2026": "dwp",
-  "ev-bbw-2026": "bbw binance",
-  "ev-devcon-8": "ethereum",
-  "ev-sbw-2026": "sbw",
   "ev-nflying-jakarta": "n flying nflying enflying",
   "ev-lalala-jakarta": "lalala fest olivia dean",
   "ev-westlife-jakarta": "westlife 25",
@@ -70,8 +64,7 @@ export const SEARCH_KEYWORDS: Record<string, string> = {
  * lib/evidence/server.ts). Taken from each venue's Wikipedia article, not guessed. Tennis Indoor
  * Senayan has no point of its own; its article leads to the Gelora Bung Karno complex it stands
  * in, so it takes that one, and so does GBK Basket Hall, whose article has none either. Istora's
- * point is the one its article's Wikidata item holds (Q15108473). The Jio World Centre has none at
- * all, so its show skips the check. Mirrored as events.venue_lat and venue_lng.
+ * point is the one its article's Wikidata item holds (Q15108473). Mirrored as events.venue_lat and venue_lng.
  */
 export const VENUE_LOCATION: Record<string, { lat: number; lng: number }> = {
   "Stadion Utama GBK": { lat: -6.21858, lng: 106.80251 },
@@ -82,7 +75,6 @@ export const VENUE_LOCATION: Record<string, { lat: number; lng: number }> = {
   "Istora Senayan": { lat: -6.22033, lng: 106.80625 },
   "ICE BSD City": { lat: -6.300258, lng: 106.636604 },
   "JIExpo Kemayoran": { lat: -6.1467, lng: 106.84568 },
-  "Queen Sirikit National Convention Center": { lat: 13.723992, lng: 100.559222 },
 };
 
 // Real shows (tasks/real-events-2026.md, with a source for every price): title, day, venue and
@@ -90,7 +82,6 @@ export const VENUE_LOCATION: Record<string, { lat: number; lng: number }> = {
 // last phase's price. A name rule is set only where the terms the tickets are sold under state one
 // (Ye's, on Loket; 5 Seconds of Summer's, on SODTix); the rest read "not confirmed". Where no start
 // time was published, 19:00 WIB stands in.
-// Shows abroad are priced in USDC, in micro-USDC.
 // Every show is real (decided 29 Oct 2026: no made-up sample show). What a demo has to show lives on
 // them: a held listing, an ID-match checkout (5 Seconds of Summer), and past orders on a show that
 // has happened, on its own date. A show that has passed stays here, so its orders keep their show.
@@ -276,35 +267,6 @@ export const seedEvents = (): SeedEvent[] => [
       { id: "t-m2m-cat4b", name: "CAT 4B", faceValue: 1_650_000 },
     ],
   },
-  {
-    id: "ev-bbw-2026", title: "Binance Blockchain Week 2026", category: "Technology",
-    dateISO: "2026-11-28T09:00:00+07:00", venue: "Queen Sirikit National Convention Center", city: "Bangkok",
-    ...art("ev-bbw-2026"), featured: true, transferPolicy: null, country: "TH", currency: "USDC",
-    tiers: [
-      { id: "t-bbw-early", name: "Early Bird", faceValue: 19_000_000 },
-      { id: "t-bbw-full", name: "Full Pass", faceValue: 129_000_000 },
-    ],
-  },
-  {
-    id: "ev-devcon-8", title: "Devcon 8", category: "Technology",
-    dateISO: "2026-11-03T09:00:00+05:30", venue: "Jio World Centre", city: "Mumbai",
-    ...art("ev-devcon-8"), transferPolicy: null, country: "IN", currency: "USDC",
-    tiers: [
-      { id: "t-devcon-early", name: "Early Bird", faceValue: 349_000_000 },
-      { id: "t-devcon-ga", name: "General Admission", faceValue: 499_000_000 },
-    ],
-  },
-  {
-    id: "ev-sbw-2026", title: "Singapore Blockchain Week 2026", category: "Technology",
-    dateISO: "2026-11-13T09:00:00+08:00", venue: "Singapore & Johor", city: "Singapore",
-    ...art("ev-sbw-2026"), transferPolicy: null, country: "SG", currency: "USDC",
-    tiers: [
-      { id: "t-sbw-general", name: "General", faceValue: 88_000_000 },
-      { id: "t-sbw-corporate", name: "Corporate", faceValue: 388_000_000 },
-      { id: "t-sbw-professional", name: "Professional", faceValue: 688_000_000 },
-      { id: "t-sbw-vip", name: "VIP", faceValue: 988_000_000 },
-    ],
-  },
 ];
 
 // Resale listings, all samples (sellers without an account), checked like any other. One is held
@@ -354,14 +316,6 @@ export const SEED_LISTINGS: Listing[] = [
   { id: "ls-38", eventId: "ev-nancy-ajram", tierId: "t-na-diamond", sellerName: "Yusuf B.", askPrice: 3_600_000, faceValue: 3_250_000, quantity: 1, splittable: false, status: "active", gateKtp: false, ai: ok(9) },
   { id: "ls-39", eventId: "ev-m2m-jakarta", tierId: "t-m2m-cat2", sellerName: "Dewi K.", askPrice: 1_450_000, faceValue: 1_250_000, quantity: 2, splittable: true, status: "active", gateKtp: false, ai: ok(7) },
   { id: "ls-40", eventId: "ev-m2m-jakarta", tierId: "t-m2m-cat3", sellerName: "Reza F.", askPrice: 2_600_000, faceValue: 2_250_000, quantity: 1, splittable: false, status: "active", gateKtp: false, ai: ok(8) },
-  // Shows abroad, in micro-USDC. The cheapest sits at half its face value, so one faucet top-up buys it.
-  { id: "ls-bbw-1", eventId: "ev-bbw-2026", tierId: "t-bbw-early", sellerName: "Arif T.", askPrice: 9_500_000, faceValue: 19_000_000, quantity: 1, splittable: false, status: "active", gateKtp: false, ai: ok(4) },
-  { id: "ls-bbw-2", eventId: "ev-bbw-2026", tierId: "t-bbw-early", sellerName: "Mei L.", askPrice: 24_000_000, faceValue: 19_000_000, quantity: 2, splittable: true, status: "active", gateKtp: false, ai: ok(6) },
-  { id: "ls-bbw-3", eventId: "ev-bbw-2026", tierId: "t-bbw-full", sellerName: "Daniel K.", askPrice: 139_000_000, faceValue: 129_000_000, quantity: 1, splittable: false, status: "active", gateKtp: false, ai: ok(8) },
-  { id: "ls-devcon-1", eventId: "ev-devcon-8", tierId: "t-devcon-ga", sellerName: "Priya S.", askPrice: 520_000_000, faceValue: 499_000_000, quantity: 1, splittable: false, status: "active", gateKtp: false, ai: ok(5) },
-  { id: "ls-sbw-1", eventId: "ev-sbw-2026", tierId: "t-sbw-general", sellerName: "Wei Jie T.", askPrice: 75_000_000, faceValue: 88_000_000, quantity: 1, splittable: false, status: "active", gateKtp: false, ai: ok(5) },
-  { id: "ls-sbw-2", eventId: "ev-sbw-2026", tierId: "t-sbw-corporate", sellerName: "Nur A.", askPrice: 420_000_000, faceValue: 388_000_000, quantity: 1, splittable: false, status: "active", gateKtp: false, ai: ok(8) },
-  { id: "ls-devcon-2", eventId: "ev-devcon-8", tierId: "t-devcon-early", sellerName: "Kenji M.", askPrice: 399_000_000, faceValue: 349_000_000, quantity: 1, splittable: false, status: "active", gateKtp: false, ai: ok(7) },
 ];
 // No seed listing carries a duplicate barcode: the server refuses one at publish, so a real show
 // never lists it. The duplicate is shown where it happens, on the Sell page's sample ticket.

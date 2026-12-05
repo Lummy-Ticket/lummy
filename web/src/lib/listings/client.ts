@@ -134,7 +134,7 @@ export function checkTicketFile(file: File) {
 
 /** What the AI step read off a ticket for the sell form, or why it read nothing (docs/09 §5.1). */
 export type TicketFill =
-  | { outcome: "filled"; facts: TicketFacts; eventId: string | null; receiptUrl?: string }
+  | { outcome: "filled"; facts: TicketFacts; eventId: string | null }
   | { outcome: "off" | "no_shows" | "no_text" | "no_ticket_page" | "holder_not_found" | "personal_data_left" | "busy" | "failed" | "bad_answer" };
 
 /** Reads the PDF on the server for the form: the show, category, date, seat and printed price. */
@@ -149,7 +149,6 @@ export function fillFromTicket(file: File, holder: string) {
 export const FILL_BY: Record<Provider, { en: string; id: string }> = {
   claude: { en: "Claude (Anthropic's AI)", id: "Claude (AI dari Anthropic)" },
   gemini: { en: "Gemini (Google's AI)", id: "Gemini (AI dari Google)" },
-  near: { en: "A model in NEAR AI's Trusted Execution Environment", id: "Model di Trusted Execution Environment NEAR AI" },
   fake: { en: "A test stand-in on this server", id: "Model tiruan untuk tes di server ini" },
 };
 

@@ -18,10 +18,9 @@ import { PageContainer } from "@/components/layout/PageContainer";
 import {
   useOrders, useSellerListings, useUser, isEventOver,
   checkEvidence, reasonMeta, suggestedRationale, verdictRationale, disputeDeadlineISO,
-  remedyOptions, suggestedRemedy, penaltyFor, SELLER_PENALTY_PCT, penaltyNote, REMEDY_LABEL, partialAmount, REVIEW_TARGET_H,
-  type ChainSettlement, type Order, type Remedy, type SellerListing,
+  remedyOptions, suggestedRemedy, penaltyFor, SELLER_PENALTY_PCT, PENALTY_NOTE, REMEDY_LABEL, REVIEW_TARGET_H,
+  type Order, type Remedy, type SellerListing,
 } from "@/lib/mock";
-import { chainAction } from "@/lib/chain/client";
 import { getJson } from "@/lib/fetch-json";
 import { useCatalogue } from "@/lib/catalogue";
 import { orderAction, useAccountOrders } from "@/lib/orders/client";
@@ -33,19 +32,6 @@ import { useRouter } from "next/navigation";
 
 import { ShowRequestsPanel, useShowRequestQueue } from "@/components/admin/ShowRequestsPanel";
 import { BetaPanel } from "@/components/admin/BetaPanel";
-
-/**
- * What the buyer gets back on chain, in USDC units: the same share of the locked amount as the
- * verdict gives in rupiah. Zero pays the seller in full, which the contract records as Released.
- */
-function onchainToBuyer(o: Order, remedy: Remedy): string {
-  if (!o.chain || !o.dispute) return "0";
-  const rupiah =
-    remedy === "REFUND_FULL" || remedy === "REPLACEMENT" ? o.amount
-    : remedy === "REFUND_PARTIAL" ? partialAmount(o, o.dispute.reason)
-    : 0;
-  return ((BigInt(o.chain.price) * BigInt(rupiah)) / BigInt(o.amount)).toString();
-}
 
 function EvidencePanel({ order }: { order: Order }) {
   const t = useT();
@@ -553,8 +539,7 @@ function ListingQueue({
                   {ev ? formatEventDate(ev.dateISO) : ""} · {l.tierName} · {l.quantity}x
                 </div>
               </div>
-              {/* In the show's currency: a USDC listing read "Rp9,500,000" for 9.50 USDC (10 Nov 2026). */}
-              <span className="tabular-nums font-bold text-lummy-500 text-nowrap">{formatMoney(l.askPrice, ev?.currency === "USDC" ? "USDC" : "IDR")}</span>
+              <span className="tabular-nums font-bold text-lummy-500 text-nowrap">{formatMoney(l.askPrice)}</span>
             </div>
 
             <div className="flex flex-wrap gap-2 mt-3">
@@ -736,7 +721,7 @@ export default function AdminPage() {
             en: "Payments",
             id_: "Pembayaran",
             Icon: Banknote,
-            count: (payments.data?.needsRefund.length ?? 0) + (payments.data?.stuck.length ?? 0),
+            count: payments.data?.needsRefund.length ?? 0,
           },
           // The beta in numbers, for the weekly meeting (tasks 11.7).
           { id: "beta" as const, en: "Beta", id_: "Beta", Icon: Activity, count: 0 },
@@ -753,7 +738,7 @@ export default function AdminPage() {
 
   const doResolve = async (o: Order, remedy: Remedy) => {
     // The server rules on an account's claim: it writes the rationale from the same evidence
-    // checks and, on a chain order, has the contract split the money first.
+    // checks.
     if (account) {
       setSending(o);
       try {
@@ -769,22 +754,7 @@ export default function AdminPage() {
     }
     const check = checkEvidence(o, o.dispute!.reason, o.dispute!.evidence, o.dispute!.openedAtISO);
     const rationale = verdictRationale(o, o.dispute!, check, remedy);
-    // An on-chain order is only settled once the contract has carried the verdict out.
-    let onchain: ChainSettlement | undefined;
-    if (o.chain) {
-      setSending(o);
-      try {
-        const toBuyer = onchainToBuyer(o, remedy);
-        const r = await chainAction(o.chain.listingId, "resolve", toBuyer);
-        onchain = { escrowStatus: toBuyer === "0" ? "RELEASED" : "REFUNDED", tx: r.tx, withdrawals: r.withdrawals };
-      } catch (e) {
-        toast.error(`${t("The contract refused the verdict", "Kontrak menolak putusan")}: ${e instanceof Error ? e.message : String(e)}`);
-        return;
-      } finally {
-        setSending(null);
-      }
-    }
-    resolveDispute(o.id, remedy, rationale, onchain);
+    resolveDispute(o.id, remedy, rationale);
     toastVerdict(remedy);
   };
 
@@ -858,7 +828,7 @@ export default function AdminPage() {
                         {formatEventDate(o.eventDateISO)} · {o.tierName} · {t("Seller", "Penjual")} {o.sellerName}
                       </div>
                     </div>
-                    <span className="tabular-nums font-bold text-lummy-500 text-nowrap">{formatMoney(o.amount, o.currency)}</span>
+                    <span className="tabular-nums font-bold text-lummy-500 text-nowrap">{formatMoney(o.amount)}</span>
                   </div>
 
                   <EvidencePanel order={o} />
@@ -893,7 +863,7 @@ export default function AdminPage() {
                           <div className="flex items-center gap-2 text-sm font-medium text-neutral-black">
                             {pays ? <CheckCircle2 className="w-4 h-4 text-secondary-green-dark shrink-0" /> : <XCircle className="w-4 h-4 text-neutral-gray shrink-0" />}
                             {t(opt.label.en, opt.label.id)}
-                            {opt.amount > 0 && <span className="ml-auto text-xs tabular-nums font-bold text-lummy-500">{formatMoney(opt.amount, o.currency)}</span>}
+                            {opt.amount > 0 && <span className="ml-auto text-xs tabular-nums font-bold text-lummy-500">{formatMoney(opt.amount)}</span>}
                           </div>
                           <p className="text-xs text-neutral-gray mt-1">{t(opt.note.en, opt.note.id)}</p>
                         </button>
@@ -904,8 +874,8 @@ export default function AdminPage() {
                   <p className="text-xs text-neutral-gray mt-3">
                     {penalty > 0
                       ? t(
-                          `Ruling for the buyer also costs the seller a penalty of ${SELLER_PENALTY_PCT}% of what is refunded, ${formatMoney(penalty, o.currency)} on a full refund${penaltyNote(!!o.chain || o.currency === "USDC").en}, on top of losing it. That is what makes a bad listing cost more than it earns.`,
-                          `Kalau kamu memutus untuk pembeli, penjual juga kena penalti ${SELLER_PENALTY_PCT}% dari yang direfund, ${formatMoney(penalty, o.currency)} untuk refund penuh${penaltyNote(!!o.chain || o.currency === "USDC").id}, selain kehilangan penjualannya. Itu yang bikin listing bermasalah lebih mahal daripada hasilnya.`
+                          `Ruling for the buyer also costs the seller a penalty of ${SELLER_PENALTY_PCT}% of what is refunded, ${formatMoney(penalty)} on a full refund${PENALTY_NOTE.en}, on top of losing it. That is what makes a bad listing cost more than it earns.`,
+                          `Kalau kamu memutus untuk pembeli, penjual juga kena penalti ${SELLER_PENALTY_PCT}% dari yang direfund, ${formatMoney(penalty)} untuk refund penuh${PENALTY_NOTE.id}, selain kehilangan penjualannya. Itu yang bikin listing bermasalah lebih mahal daripada hasilnya.`
                         )
                       : t(
                           "The ticket was genuine and was refused over the name, with the seller's ID card staged. A refund here charges the seller nothing beyond losing the sale.",
@@ -944,7 +914,7 @@ export default function AdminPage() {
           <div data-verdict-confirm className="flex flex-col gap-4 p-6">
             <p className="text-sm text-neutral-black">
               <b>{t(ruling.label.en, ruling.label.id)}</b>
-              {ruling.amount > 0 ? ` · ${formatMoney(ruling.amount, ruling.o.currency)}` : ""}
+              {ruling.amount > 0 ? ` · ${formatMoney(ruling.amount)}` : ""}
               <span className="block text-neutral-gray mt-1">{ruling.o.eventTitle} · {ruling.o.tierName} · {t("Seller", "Penjual")} {ruling.o.sellerName}</span>
             </p>
             <p className="text-xs text-neutral-gray">
@@ -964,10 +934,10 @@ export default function AdminPage() {
         <div className="flex flex-col items-center gap-3 py-4">
           <Loader2 className="w-8 h-8 text-lummy-500 animate-spin" />
           <p className="font-semibold text-neutral-black">
-            {sending?.chain ? t("Sending the verdict to the contract...", "Mengirim putusan ke kontrak...") : t("Recording the verdict...", "Mencatat putusan...")}
+            {t("Recording the verdict...", "Mencatat putusan...")}
           </p>
           <p className="text-sm text-neutral-gray text-center">
-            {sending?.chain ? t("The contract splits the money, then pays each side.", "Kontrak membagi dananya, lalu mengirim ke tiap pihak.") : t("One moment.", "Sebentar.")}
+            {t("One moment.", "Sebentar.")}
           </p>
         </div>
       </Modal>

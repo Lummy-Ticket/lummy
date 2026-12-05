@@ -1,7 +1,7 @@
-import { DEMO_SIGN_IN, aiClaims, cheapestSingle, expect, expectFitsScreen, isBuyable, isLocal, rupiah, showWhere, signInSample, tapUntil, test } from "./support";
+import { DEMO_SIGN_IN, aiClaims, cheapestSingle, expect, expectFitsScreen, isBuyable, isLocal, showWhere, signInSample, tapUntil, test } from "./support";
 
 // Shows by what they are, not by id: every show is real and passes on its own date (tasks 11.8).
-const SHOW = showWhere("a rupiah show selling single tickets", (e, ls) => rupiah(e) && ls.some((l) => isBuyable(l) && (l.splittable || l.quantity === 1)));
+const SHOW = showWhere("a show selling single tickets", (e, ls) => ls.some((l) => isBuyable(l) && (l.splittable || l.quantity === 1)));
 const SINGLE = cheapestSingle();
 // The longest word of the show's name, which a fan would type.
 const WORD = SHOW.title.split(/[^A-Za-z0-9]+/).sort((a, b) => b.length - a.length)[0];

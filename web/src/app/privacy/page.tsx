@@ -2,7 +2,7 @@
 
 // What Lummy keeps about people, why, who sees it, and for how long. Every line here describes what
 // the code does today (retention: lib/retention.ts; barcodes: lib/tickets; photos: lib/evidence;
-// USDC: lib/payments/usdc; emails: lib/email). Change the code and this page together. A draft until
+// emails: lib/email). Change the code and this page together. A draft until
 // counsel has reviewed it.
 import { CONTACT_EMAIL, CONTROLLER, LegalPage, type Bi, type LegalSection } from "@/components/legal/LegalPage";
 import { FEATURES } from "@/lib/features";
@@ -100,10 +100,6 @@ const sections: LegalSection[] = [
         en: "Orders, payments and claims: what was bought, the amounts, the QRIS payment's status and Xendit's payment number, when the handover documents were opened, what each side wrote, and the decision. At a show's door: when, and at which gate, your entry pass was scanned.",
         id: "Pesanan, pembayaran, dan klaim: apa yang dibeli, nominalnya, status pembayaran QRIS dan nomor pembayaran dari Xendit, kapan dokumen serah terima dibuka, apa yang ditulis tiap pihak, dan putusannya. Di pintu masuk acara: kapan, dan di gate mana, pass masukmu dipindai.",
       },
-      ...(FEATURES.showcase ? [{
-        en: "If you pay for a show abroad in USDC: the address of the wallet you pay from. We keep it with the payment and the order to check that the payment was signed by that wallet, to send any refund back to it, and to limit how many open orders one wallet can have. It is test USDC on the Arbitrum Sepolia test network, which has no money value. You sign the payment in your own wallet app, which is not a service of ours; Lummy sends the transactions and pays their network fee.",
-        id: "Kalau kamu membayar acara luar negeri dengan USDC: alamat wallet yang kamu pakai untuk membayar. Kami menyimpannya bersama pembayaran dan pesanannya untuk mengecek bahwa pembayaran ditandatangani wallet itu, mengembalikan refund ke wallet itu, dan membatasi jumlah pesanan terbuka per wallet. Yang dipakai adalah USDC uji di jaringan uji Arbitrum Sepolia, yang tidak bernilai uang. Kamu menandatangani pembayarannya di aplikasi wallet-mu sendiri, yang bukan layanan kami; Lummy yang mengirim transaksinya dan membayar biaya jaringannya.",
-      }] : []),
       {
         // lib/rate.ts and the rate_attempts table: kind and time only. The daily cron deletes rows
         // older than a day, so one can last until the run after next: about two days at most.
@@ -150,8 +146,6 @@ const sections: LegalSection[] = [
         en: "Both sides of the order, and Lummy staff: where a claim photo was taken, if your camera saved its GPS position, with a link to it on Google Maps. A position at the venue helps a claim from the gate; when you do not need it, turn location off in your camera's settings.",
         id: "Kedua pihak di pesanan, dan staf Lummy: lokasi pengambilan foto klaim, kalau kameramu menyimpan posisi GPS-nya, lengkap dengan link ke Google Maps. Lokasi di venue membantu klaim dari gate; kalau tidak perlu, matikan lokasi di pengaturan kameramu.",
       },
-      ...(FEATURES.showcase || FEATURES.ledger ? [{ en: "Anyone, on the public Arbitrum ledger: the state of an escrow or of a QRIS order's record, the amounts, and fingerprints of the payment, the ticket and the handover. No names, emails or files go on chain.", id: "Siapa pun, di buku besar publik Arbitrum: status escrow atau catatan pesanan QRIS, nominalnya, dan sidik jari pembayaran, tiket, serta serah terimanya. Nama, email, dan file tidak pernah masuk chain." }] : []),
-      ...(FEATURES.showcase ? [{ en: "Anyone, for a show paid in USDC: the wallet you paid from, its payment into the escrow and any refund back to it. Whoever knows that wallet can see that it paid into Lummy's escrow, how much and when.", id: "Siapa pun, untuk acara yang dibayar dengan USDC: wallet yang kamu pakai untuk membayar, pembayarannya ke escrow, dan refund yang kembali ke wallet itu. Siapa pun yang tahu wallet itu bisa melihat bahwa wallet itu membayar ke escrow Lummy, berapa, dan kapan." }] : []),
     ],
   },
   {
@@ -166,7 +160,6 @@ const sections: LegalSection[] = [
         ? [{ en: "GitHub: holds the nightly encrypted copies of the database, which it cannot read (see \"How long we keep it\").", id: "GitHub: menyimpan salinan database terenkripsi setiap malam, yang tidak bisa dibacanya (lihat \"Berapa lama kami menyimpannya\")." }]
         : []),
       emailLines.mailspace,
-      ...(FEATURES.showcase || FEATURES.ledger ? [{ en: "Arbitrum (a public blockchain): the escrow ledger described above.", id: "Arbitrum (blockchain publik): buku besar escrow seperti di atas." }] : []),
       { en: "Xendit: takes QRIS payments. For now it runs in test mode, so no real money moves, and it receives only the amount and a payment number, never your name or email.", id: "Xendit: menerima pembayaran QRIS. Untuk sekarang berjalan di mode uji, jadi tidak ada uang sungguhan yang berpindah, dan Xendit hanya menerima nominal dan nomor pembayaran, tidak pernah nama atau emailmu." },
       {
         en: "Anthropic (Claude, an AI service): when you fill the sell form in from your ticket, and when you publish it, our server sends Anthropic the ticket's text with the buyer's name, ID and phone numbers, email and order codes taken out. The PDF itself is never sent, and if an ID number, email or phone number is still found after that, nothing is sent. Anthropic does not use it to train its models, and deletes it within 30 days, or keeps it for up to 2 years only if it is flagged for breaking Anthropic's usage policy.",
@@ -187,7 +180,7 @@ const sections: LegalSection[] = [
       },
       { en: "The count of your attempts above: deleted within two days.", id: "Hitungan percobaanmu di atas: dihapus paling lambat dua hari kemudian." },
       { en: "The record of staff opening your files: deleted after a year.", id: "Catatan staf membuka file-mu: dihapus setelah setahun." },
-      { en: "Your account, orders, payments and claims: while your account exists, then as long as needed to settle anything still open. Records on the public ledger cannot be deleted by anyone.", id: "Akun, pesanan, pembayaran, dan klaim: selama akunmu ada, lalu selama dibutuhkan untuk menyelesaikan yang masih berjalan. Catatan di buku besar publik tidak bisa dihapus siapa pun." },
+      { en: "Your account, orders, payments and claims: while your account exists, then as long as needed to settle anything still open.", id: "Akun, pesanan, pembayaran, dan klaim: selama akunmu ada, lalu selama dibutuhkan untuk menyelesaikan yang masih berjalan." },
       // .github/workflows/backup.yml, once it runs (FEATURES.backups). Until then there are none.
       ...(FEATURES.backups
         ? [
@@ -202,7 +195,6 @@ const sections: LegalSection[] = [
               id: "Cadangan: belum ada. Salinan terenkripsi setiap malam sudah dibuat tapi belum dinyalakan; halaman ini akan menyebutnya saat sudah, beserta berapa lama tiap salinan disimpan.",
             },
           ]),
-      ...(FEATURES.showcase ? [{ en: "The wallet address you paid from: kept with its payment and order, for as long as they are. The payment itself stays on the public chain for good, and nobody, Lummy included, can delete it.", id: "Alamat wallet yang kamu pakai untuk membayar: disimpan bersama pembayaran dan pesanannya, selama keduanya disimpan. Pembayarannya sendiri tetap di chain publik selamanya, dan tidak ada yang bisa menghapusnya, termasuk Lummy." }] : []),
     ],
   },
   {

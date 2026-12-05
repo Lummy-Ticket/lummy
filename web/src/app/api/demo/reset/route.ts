@@ -3,19 +3,13 @@
 // personas see), and the demo seller owning the seed listing under her name plus one flagged
 // listing waiting in the admin queue. Presenter only, behind the same gate as the demo accounts.
 // Orders of real accounts are left alone.
-//
-// Escrows that demo orders still hold on chain are closed first, so no test USDC stays locked:
-// a refund while the window is open, a full refund on a claim, a release once the window has
-// passed. An escrow the contract will not close keeps its order, so it can still be found.
-import type { Hex } from "viem";
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
-import { chainError, chainTarget, operatorSetup, readListing, settle } from "@/lib/chain/server";
 import { demoKeyAllowed, demoMode } from "@/lib/demo-key";
 import { SEED_LISTINGS, seedEvents } from "@/lib/mock/seed";
 import { seedOrders } from "@/lib/mock/seed-orders";
 import { SAMPLE_SIGNALS, publicSellerName } from "@/lib/listings/rules";
-import { HELD, rowsFromOrder } from "@/lib/orders/map";
+import { rowsFromOrder } from "@/lib/orders/map";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { DEMO_ACCOUNTS } from "@/lib/supabase/demo";
 import { ensureDemoAccount } from "@/lib/supabase/demo-accounts";
@@ -33,8 +27,6 @@ const fail = (status: number, error: string) => {
 
 /** Stable ids, so a presenter's links keep working across resets. */
 const demoOrderId = (seedId: string) => seedId.replace("or-seed-", "or-demo-");
-/** Chain work stops here, leaving time for the database within the function's limit. */
-const CHAIN_BUDGET_MS = 35_000;
 /** The demo seller's flagged listing, so the review queue has something to clear or reject. */
 const HELD_LISTING_ID = "ls-demo-held";
 
@@ -48,37 +40,6 @@ export async function POST(req: Request) {
       (["BUYER", "SELLER", "ADMIN"] as const).map((persona) => ensureDemoAccount(admin, persona))
     );
     const demoIds = [buyer, seller, staff];
-
-    // Escrows the demo accounts still hold on chain.
-    const held = await admin
-      .from("orders")
-      .select("id, onchain_listing_id")
-      .in("buyer_id", demoIds)
-      .in("escrow_status", HELD)
-      .not("onchain_listing_id", "is", null);
-    if (held.error) return fail(500, held.error.message);
-    const kept: string[] = [];
-    let closed = 0;
-    const until = Date.now() + CHAIN_BUDGET_MS;
-    const op = held.data.length ? operatorSetup() : null;
-    const target = held.data.length ? chainTarget() : null;
-    for (const o of held.data) {
-      try {
-        if (!op || !target) throw new Error("mode chain mati: kunci operator belum diset");
-        if (Date.now() > until) throw new Error("waktu habis, coba reset lagi");
-        const id = o.onchain_listing_id as Hex;
-        const live = await readListing(target, id);
-        if (live.status === "Funded" || live.status === "DisputeWindow") {
-          if (live.disputed) await settle(op, id, "resolve", BigInt(live.price));
-          else if (live.now <= live.deadline) await settle(op, id, "refund");
-          else await settle(op, id, "release");
-        }
-        closed++;
-      } catch (e) {
-        kept.push(o.id);
-        console.error("[demo reset] escrow left open:", o.id, chainError(e));
-      }
-    }
 
     // Their QRIS holds go too (docs/09 §6). An open one gives its seats back first.
     const holds = await admin.from("payments").select("id, status").in("buyer_id", demoIds);
@@ -96,7 +57,7 @@ export async function POST(req: Request) {
     ]);
     const doomedError = doomed.find((r) => r.error)?.error;
     if (doomedError) return fail(500, doomedError.message);
-    const leaving = doomed.flatMap((r) => r.data ?? []).filter((o) => !kept.includes(o.id));
+    const leaving = doomed.flatMap((r) => r.data ?? []);
     if (leaving.length) {
       const listingIds = [...new Set(leaving.flatMap((o) => (o.listing_id ? [o.listing_id] : [])))];
       const codes = listingIds.length ? await admin.from("listing_barcodes").select("barcode_hmac").in("listing_id", listingIds) : null;
@@ -111,24 +72,15 @@ export async function POST(req: Request) {
     }
 
     // The demo accounts' orders, and whatever an earlier reset seeded. Their claims go with them.
-    const keep = kept.length ? `(${kept.join(",")})` : null;
-    let bought = admin.from("orders").delete().in("buyer_id", demoIds);
-    let seeded = admin.from("orders").delete().like("id", "or-demo-%");
-    if (keep) {
-      bought = bought.not("id", "in", keep);
-      seeded = seeded.not("id", "in", keep);
-    }
-    const removed = await Promise.all([bought.select("id"), seeded.select("id")]);
+    const removed = await Promise.all([
+      admin.from("orders").delete().in("buyer_id", demoIds).select("id"),
+      admin.from("orders").delete().like("id", "or-demo-%").select("id"),
+    ]);
     const removeError = removed.find((r) => r.error)?.error;
     if (removeError) return fail(500, removeError.message);
     // With their orders gone, a paid hold left behind would write its order again on the next
-    // read, so the holds go as well, except one an order kept above still points at.
-    const pointed = await admin.from("orders").select("payment_id").in("buyer_id", demoIds).not("payment_id", "is", null);
-    if (pointed.error) return fail(500, pointed.error.message);
-    const stillPointed = pointed.data.map((o) => o.payment_id as string);
-    let holdsGone = admin.from("payments").delete().in("buyer_id", demoIds);
-    if (stillPointed.length) holdsGone = holdsGone.not("id", "in", `(${stillPointed.join(",")})`);
-    const holdsError = (await holdsGone).error;
+    // read, so the holds go as well.
+    const holdsError = (await admin.from("payments").delete().in("buyer_id", demoIds)).error;
     if (holdsError) return fail(500, holdsError.message);
 
     // Every seed listing on sale again, with the seats it started with and no clearance from a
@@ -226,7 +178,7 @@ export async function POST(req: Request) {
 
     revalidateTag("catalogue", { expire: 0 });
     return NextResponse.json(
-      { ok: true, orders: rows.length, listings: restored.slice(0, SEED_LISTINGS.length).filter((r) => r.data?.length).length, escrowsClosed: closed, escrowsKept: kept.length },
+      { ok: true, orders: rows.length, listings: restored.slice(0, SEED_LISTINGS.length).filter((r) => r.data?.length).length },
       { headers: noStore }
     );
   } catch (e) {

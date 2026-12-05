@@ -6,7 +6,6 @@
 // tickets, whose signals come from the server's own table (lib/listings/rules.ts). With an AI
 // provider, a real PDF is also read for its category and date (docs/09 §5.1), and a ticket that
 // prints another category or day than the seller picked waits for a person.
-import { nearTeam } from "@/lib/near/team";
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { notifyListingLive } from "@/lib/email/notify";
@@ -148,11 +147,8 @@ export async function POST(req: Request) {
   if (!ev.data?.starts_at) return fail(404, "acara tidak ditemukan");
   if (!tier.data) return fail(400, "kategori ini bukan milik acara itu");
   if (!resaleAllowed(ev.data.transfer_policy)) return fail(409, "penyelenggara acara ini melarang tiketnya dijual ulang");
-  // Shows priced in USDC take listings from the team only (tasks/founder-house-usdc.md). For the NEAR
-  // HACKATHON demo the team lists there through this same upload and its checks (lib/near/team),
-  // always with the file, as real money buys only a ticket with one to hand over.
-  if (ev.data.currency === "USDC" && !nearTeam(user)) return fail(409, "jual tiket untuk acara di luar negeri belum dibuka");
-  if (ev.data.currency === "USDC" && !ticket) return fail(400, "upload PDF tiketnya; tiket contoh tidak dipakai lagi");
+  // The three test shows priced in USDC are history (archive/web3-2026-12): nothing more is listed there.
+  if ((ev.data.currency ?? "IDR") !== "IDR") return fail(404, "acara tidak ditemukan");
   // Nothing is listed once the show has started, as nothing is bought then (lib/orders/create).
   if (ev.data.status === "cancelled" || Date.now() >= new Date(ev.data.starts_at).getTime()) {
     return fail(409, "acara ini sudah dimulai atau dibatalkan");
@@ -172,10 +168,8 @@ export async function POST(req: Request) {
     // name typed wrong on purpose cannot skip the cross-check.
     const tiers = await admin.from("tiers").select("id, name").eq("event_id", eventId);
     const who = { holder, names: namesToTakeOut(user, holder), known: [ev.data.title, ev.data.venue, ev.data.city].map((w) => w ?? "") };
-    // The team reads on NEAR AI's TEE, whose signature and attestation report add a few seconds.
-    const onNear = nearTeam(user) && !!process.env.NEAR_AI_API_KEY;
-    const read = tiers.data?.length ? await readTicketFacts(ticket.bytes, who, { tiers: tiers.data }, onNear ? 25_000 : 15_000, onNear ? "near" : undefined).catch(() => null) : null;
-    if (read?.ok) checks = { ...checks, ai: { model: read.model, facts: read.facts, differs: factDiffs(read.facts, { tierId, startsAt: ev.data.starts_at }), ...(read.receipt ? { receipt: read.receipt } : {}) } };
+    const read = tiers.data?.length ? await readTicketFacts(ticket.bytes, who, { tiers: tiers.data }, 15_000).catch(() => null) : null;
+    if (read?.ok) checks = { ...checks, ai: { model: read.model, facts: read.facts, differs: factDiffs(read.facts, { tierId, startsAt: ev.data.starts_at }) } };
     else if (read?.reason === "holder_not_found") checks = { ...checks, nameNotOnTicket: true };
   }
   const status = (checks ? reviewReasons(checks).length > 0 : isFlagged(signals)) || late ? "review" : "active";

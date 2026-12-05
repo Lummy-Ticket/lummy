@@ -18,13 +18,13 @@ export const FEATURES = {
   /**
    * Real money: QRIS in live mode and payouts to the seller's bank account through Xendit
    * xenPlatform (docs/04 §5). Needs the business entity and Xendit's KYB first. Until then QRIS runs
-   * in Xendit's test mode, a payout is an entry in the ledger, and the payout account says so.
+   * in Xendit's test mode, a payout is only recorded, and the payout account says so.
    */
   payouts: false,
   /**
    * Collecting the seller penalty (SELLER_PENALTY_PCT of what a failed ticket refunds) for real:
    * taken from the seller's next payouts, or invoiced. Not built: the amount is recorded on the
-   * claim, but no code takes it, and the escrow contract cannot (decision C keeps it outside).
+   * claim, but no code takes it.
    * Apart from payouts on purpose, so real payouts alone never make a page say the penalty is
    * charged (UX review 5 Nov 2026). Until this is on, every page says it is not collected.
    */
@@ -54,33 +54,6 @@ export const FEATURES = {
    * Turn it on once a production run has uploaded its copy; the privacy page follows it.
    */
   backups: false,
-  /**
-   * The fourth check on /near: a receipt sent to Lummy's contract on NEAR mainnet (lummy-receipts.near,
-   * contracts/near-receipts), which recovers the TEE's signer itself. Live from 13 Nov to 2 Dec 2026.
-   * After the NEAR hackathon the team took its NEAR back: the code was replaced with an empty module and
-   * the account deleted (transaction 9LAAtCi8CBQco4ww7rcMuMdgczhwas8ZYEsNY5evbT7S). Anyone can register
-   * that name now, so nothing may ask it: off, the page does not ask and /api/near/registry answers 410.
-   * The source and its tests stay. Turn it on only after deploying the contract again under a name the
-   * team holds, and pointing lib/near/registry.ts at it.
-   */
-  nearRegistry: false,
-  /**
-   * What the hackathons showed, in front of the public: the NEAR HACKATHON page (/near) and its links,
-   * the "read in NEAR AI's TEE" receipt links, the shows abroad paid in USDC, the public proof
-   * (/proof) and the on-chain details of an order. Turned off on 2 Dec 2026, after both hackathons, so
-   * the site a fan, an organiser or Xendit's reviewer meets is the rupiah product only. Off, nothing
-   * links there and the shows abroad leave the catalogue, but every URL still opens (noindexed), so the
-   * public mirror's links and the judges' record keep working. The code stays.
-   */
-  showcase: false,
-  /**
-   * The public ledger for QRIS orders: each step of an order recorded in LummyLedger on Arbitrum
-   * (lib/orders/ledger.ts). Off since 2 Dec 2026, for launch: a testnet record means nothing to a fan
-   * paying in rupiah, it spends the operator's gas, and the trust that counts is the money held until
-   * the show plus the ticket check. Off, nothing is sent and no order is marked, so turning it back on
-   * catches up from the database.
-   */
-  ledger: false,
   /**
    * Signing in with the code in the email as well as its link. On a phone the link often opens in the
    * mail app's own browser, so the visitor is signed in there and not in the browser they came from

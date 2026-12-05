@@ -4,7 +4,7 @@
 //   POST: a seller files one. It carries only hints for staff; the ticket is checked when the seller
 //     lists it after the show is approved, so nothing here is a trust signal from the browser.
 import { NextResponse } from "next/server";
-import { MAX_PENDING_PER_SELLER, REQUEST_SELECT, checkRequest, currencyOf, faceValuesOf, requestFromRow, type RequestRow } from "@/lib/events/requests";
+import { MAX_PENDING_PER_SELLER, REQUEST_SELECT, checkRequest, faceValuesOf, requestFromRow, type RequestRow } from "@/lib/events/requests";
 import { publicSellerName } from "@/lib/listings/rules";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { currentUser } from "@/lib/supabase/session";
@@ -78,8 +78,6 @@ export async function POST(req: Request) {
       starts_at: input.startsAt,
       venue: input.venue,
       city: input.city,
-      country: input.country,
-      currency: currencyOf(input.country),
       category: input.category,
       face_values: faceValuesOf(input),
       pdf_tier: input.pdfTier,

@@ -52,18 +52,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!(await takeAttempt(admin, user.id, "ai_research"))) return fail(429, RATE_REFUSED.ai_research);
     const seller = requestFromRow(request);
     const first = seller.faceValues[0];
-    const usdc = seller.currency === "USDC";
     const out = await researchRequest(
       {
         title: request.title,
         startsAt: request.starts_at,
         venue: request.venue,
         city: request.city,
-        country: request.country,
-        currency: usdc ? "USDC" : "IDR",
         organizerRef: request.organizer_ref,
         pdfTier: request.pdf_tier,
-        printedPrice: first ? (usdc ? first.value / 1_000_000 : first.value) : null,
+        printedPrice: first ? first.value : null,
       },
       { key, deadline: started + RESEARCH_BUDGET_MS }
     );
@@ -112,7 +109,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   let eventId = base;
   for (let n = 2; ids.has(eventId); n++) eventId = `${base}-${n}`;
 
-  const usdc = request.currency === "USDC";
   const made = await admin.from("events").insert({
     id: eventId,
     title: request.title,
@@ -120,8 +116,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     starts_at: request.starts_at,
     venue: request.venue,
     city: request.city,
-    country: request.country,
-    currency: request.currency,
     transfer_policy: policy,
     cap_pct: capPct,
     letter_template_url: letterTemplate,
@@ -132,7 +126,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     id: `t-${eventId.slice(3, 40)}-${i + 1}`,
     event_id: eventId,
     name: t.name,
-    face_value: usdc ? Math.round(t.faceValue * 1_000_000) : Math.round(t.faceValue),
+    face_value: Math.round(t.faceValue),
     sort: i,
   }));
   const tiersIn = await admin.from("tiers").insert(tierRows);

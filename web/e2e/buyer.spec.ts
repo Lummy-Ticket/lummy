@@ -1,5 +1,5 @@
 import { getEventById, isEventOver, seedEvents } from "../src/lib/mock/seed";
-import { expect, expectFitsScreen, isBuyable, isLocal, persona, rupiah, showWhere, test } from "./support";
+import { expect, expectFitsScreen, isBuyable, isLocal, persona, showWhere, test } from "./support";
 
 // What a buyer meets around the edges of a sale, on the phones testers bring and in Indonesian:
 // a show that has ended or has just started sells nothing (sales close when a show starts, uji
@@ -12,7 +12,7 @@ const ENDED = seedEvents()
   .map((e) => getEventById(e.id)!)
   .filter((e) => isEventOver(e))
   .sort((a, b) => Date.parse(b.dateISO) - Date.parse(a.dateISO))[0];
-const SOON = showWhere("a rupiah show with tickets on sale", (e, ls) => rupiah(e) && ls.some(isBuyable));
+const SOON = showWhere("a show with tickets on sale", (e, ls) => ls.some(isBuyable));
 
 test.describe("buyer", () => {
   test("a show that has ended says so, and sells nothing", { tag: "@smoke" }, async ({ page }) => {

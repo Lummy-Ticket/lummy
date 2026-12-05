@@ -2,11 +2,8 @@
 // documents, filing a claim, either side answering it, staff ruling, the payout once the window
 // has passed in silence, and the buyer taking the money back from a postponed show. Every action
 // is checked against the same escrow rules the pages use (lib/mock/escrow.ts), on the server's
-// clock. On a chain order the contract acts first and the database mirrors what it did.
-import type { Hex } from "viem";
+// clock.
 import { NextResponse } from "next/server";
-import { readHistory } from "@/lib/chain/history";
-import { chainError, operatorFor, payOut, readListing, settle, type Operator } from "@/lib/chain/server";
 import { notifyClaimFiled, notifyRuling } from "@/lib/email/notify";
 import {
   availableReasons, canFileDispute, canRefundPostponed, checkEvidence, mockEvidenceOptions, mockSellerEvidence, partialAmount,
@@ -14,7 +11,6 @@ import {
 } from "@/lib/mock/escrow";
 import type { DisputeReason, Remedy } from "@/lib/mock/types";
 import { HELD, ORDER_SELECT, orderFromRow, type OrderRow } from "@/lib/orders/map";
-import { queueLedgerSync } from "@/lib/orders/ledger";
 import { settleOrder } from "@/lib/orders/settle";
 import { EVIDENCE_TYPES, EvidenceError, MAX_EVIDENCE_BYTES } from "@/lib/evidence/read";
 import { EVIDENCE_KINDS, evidenceFromUpload, newEvidencePath, ownsEvidencePath, pruneUnattached, type Side } from "@/lib/evidence/server";
@@ -52,17 +48,6 @@ type Body = {
   remedy?: unknown;
 };
 
-/**
- * The contract's own ruling on this escrow, when it gave the buyer `toBuyer`: what a ruling whose
- * reply was lost left behind. Any share still waiting in the escrow is sent on.
- */
-async function ruledOnChain(op: Operator, listingId: Hex, toBuyer: bigint) {
-  const history = await readHistory(op, listingId);
-  const ruled = [...history.events].reverse().find((e) => e.kind === "Resolved");
-  if (!ruled || ruled.toBuyer !== toBuyer.toString()) return null;
-  return { tx: ruled.tx, withdrawals: await payOut(op, listingId) };
-}
-
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const admin = supabaseAdmin();
@@ -81,10 +66,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const order = orderFromRow(row);
   const now = Date.now();
-  // A QRIS order's public record (docs/09 §7) follows each change once the answer is sent.
-  const ledgerFollows = () => {
-    if (row.payment_id) queueLedgerSync(admin, id);
-  };
   const at = new Date(now).toISOString();
   const body = ((await req.json().catch(() => null)) ?? {}) as Body;
 
@@ -179,30 +160,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const filed = await admin.from("disputes").insert({ order_id: id, reason, note_en: note, note_id: note, evidence: asJson(evidence), opened_at: at });
       if (filed.error) return fail(filed.error.code === "23505" ? 409 : 500, filed.error.message);
       const flagged = await admin.from("orders").update({ disputed: true }).eq("id", id);
-      // On chain the claim is a real flag that freezes the payout, sent by the operator for the buyer.
-      // If the contract refuses, the claim is taken back so the two never disagree.
-      let failure = flagged.error?.message ?? null;
-      if (!failure && order.chain) {
-        const op = operatorFor(order.chain.chainId);
-        const listingId = order.chain.listingId as Hex;
-        try {
-          if (!op) throw new Error("mode chain mati: kunci operator belum diset");
-          await settle(op, listingId, "dispute");
-        } catch (e) {
-          // A reply lost after the flag went up still reads as an error, and raising it again is
-          // refused: the chain decides, and a flag already up on a held escrow is this claim.
-          const live = op ? await readListing(op, listingId).catch(() => null) : null;
-          if (live?.disputed && (live.status === "Funded" || live.status === "DisputeWindow")) {
-            console.error("[orders] claim raised on chain, its reply was lost:", id, chainError(e));
-          } else failure = chainError(e);
-        }
-      }
-      if (failure) {
+      // The claim and its flag go together, or neither stays.
+      if (flagged.error) {
         await admin.from("disputes").delete().eq("order_id", id);
-        await admin.from("orders").update({ disputed: false }).eq("id", id);
-        return fail(order.chain ? 502 : 500, failure);
+        return fail(500, flagged.error.message);
       }
-      ledgerFollows();
       notifyClaimFiled(admin, id);
       return done();
     }
@@ -246,24 +208,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       // A replacement is settled as a full refund, so the money is never left in limbo.
       const refund = remedy === "REFUND_FULL" || remedy === "REPLACEMENT" ? order.amount : remedy === "REFUND_PARTIAL" ? partialAmount(order, d.reason) : 0;
 
-      // The contract splits the money first; the database records what it did.
-      let tx: { tx: string; withdrawals: string[] } | null = null;
-      if (order.chain) {
-        const op = operatorFor(order.chain.chainId);
-        if (!op) return fail(503, "mode chain mati: kunci operator belum diset");
-        const listingId = order.chain.listingId as Hex;
-        const toBuyer = (BigInt(order.chain.price) * BigInt(refund)) / BigInt(order.amount);
-        try {
-          tx = await settle(op, listingId, "resolve", toBuyer);
-        } catch (e) {
-          // A reply lost after the contract ruled, or a payout that failed right after it, still
-          // reads as an error, and ruling again is refused: the chain decides. A ruling it already
-          // carried out with this split is recorded, and its shares are sent on.
-          tx = await ruledOnChain(op, listingId, toBuyer).catch(() => null);
-          if (!tx) return fail(502, chainError(e));
-          console.error("[orders] ruled on chain, its reply was lost:", id, chainError(e));
-        }
-      }
       const ruled = await admin
         .from("disputes")
         .update({
@@ -284,21 +228,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       // The ruling stands from here (asking again is refused), so both sides hear it even if the
       // order's own update below fails; the email reads the ruling, not the order's status.
       notifyRuling(admin, id);
-      const settled = await admin
-        .from("orders")
-        .update({ escrow_status: toSeller ? "Released" : "Refunded", ...(tx ? { tx_settle: tx.tx, tx_withdrawals: tx.withdrawals } : {}) })
-        .eq("id", id);
+      const settled = await admin.from("orders").update({ escrow_status: toSeller ? "Released" : "Refunded" }).eq("id", id);
       if (settled.error) return fail(500, settled.error.message);
-      ledgerFollows();
-      return done(tx ?? {});
+      return done();
     }
 
     case "settle": {
       // Silence settles it: once the window has passed with no claim, the seller is paid. Anyone
       // on the order may ask; the rule, not the caller, decides. The daily sweep asks the same.
       const r = await settleOrder(admin, row, now);
-      if (r.ok && r.released) ledgerFollows();
-      return r.ok ? done(r.tx ?? {}) : fail(r.status, r.error);
+      return r.ok ? done() : fail(r.status, r.error);
     }
 
     case "postponed-refund": {
@@ -307,30 +246,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       // penalised; the ticket stays theirs, though Lummy cannot sell it a second time (docs/09).
       if (!buyer) return fail(403, "cuma pembeli yang bisa memilih refund");
       if (!canRefundPostponed(order, now)) return fail(409, "refund karena acara diundur tidak tersedia untuk pesanan ini");
-      let tx: { tx: string; withdrawals: string[] } | null = null;
-      if (order.chain) {
-        const op = operatorFor(order.chain.chainId);
-        if (!op) return fail(503, "mode chain mati: kunci operator belum diset");
-        try {
-          tx = await settle(op, order.chain.listingId as Hex, "refund");
-        } catch (e) {
-          return fail(502, chainError(e));
-        }
-      }
       const r = await admin
         .from("orders")
-        .update({ escrow_status: "Refunded", auto_refund_reason: "EVENT_POSTPONED", ...(tx ? { tx_settle: tx.tx, tx_withdrawals: tx.withdrawals } : {}) })
+        .update({ escrow_status: "Refunded", auto_refund_reason: "EVENT_POSTPONED" })
         .eq("id", id)
         .in("escrow_status", HELD)
         .eq("disputed", false)
         .select("id");
       if (r.error) return fail(500, r.error.message);
-      if (!r.data.length) {
-        if (tx) console.error("[orders] refunded on chain but the order had already changed:", id);
-        return fail(409, "pesanan ini baru saja berubah");
-      }
-      ledgerFollows();
-      return done(tx ?? {});
+      if (!r.data.length) return fail(409, "pesanan ini baru saja berubah");
+      return done();
     }
 
     default:

@@ -4,12 +4,8 @@
 // "Kebijakan sengketa & refund"; lib/mock/escrow.ts). Change the rules and this page together.
 // A draft until counsel has reviewed it.
 import { CONTROLLER, LegalPage, type LegalSection } from "@/components/legal/LegalPage";
-import { DEPLOYMENTS } from "@/lib/chain/deployments";
 import { FEATURES } from "@/lib/features";
 import { DISPUTE_WINDOW_H, PENALTY_NOTE, SELLER_PENALTY_PCT } from "@/lib/mock";
-
-/** The testnet escrow's claim window, in minutes: short on purpose, so a demo runs to the end. */
-const TESTNET_WINDOW_MIN = Math.round((DEPLOYMENTS[421614]?.disputeWindow ?? 600) / 60);
 
 const sections: LegalSection[] = [
   {
@@ -17,8 +13,8 @@ const sections: LegalSection[] = [
     body: [
       CONTROLLER,
       {
-        en: "Lummy stands between buyer and seller. The money is held until the show is over, by our licensed payment provider for QRIS" + (FEATURES.showcase ? " or by the escrow contract for USDC" : "") + ", and released as these terms say. The ticket is sold by the seller, not by Lummy, and Lummy is not the organiser.",
-        id: "Lummy berdiri di antara pembeli dan penjual. Uangnya ditahan sampai acara selesai, oleh penyedia pembayaran berlisensi kami untuk QRIS" + (FEATURES.showcase ? " atau oleh kontrak escrow untuk USDC" : "") + ", lalu dicairkan sesuai ketentuan ini. Tiketnya dijual penjual, bukan Lummy, dan Lummy bukan penyelenggara acara.",
+        en: "Lummy stands between buyer and seller. The money is held until the show is over, by our licensed payment provider for QRIS, and released as these terms say. The ticket is sold by the seller, not by Lummy, and Lummy is not the organiser.",
+        id: "Lummy berdiri di antara pembeli dan penjual. Uangnya ditahan sampai acara selesai, oleh penyedia pembayaran berlisensi kami untuk QRIS, lalu dicairkan sesuai ketentuan ini. Tiketnya dijual penjual, bukan Lummy, dan Lummy bukan penyelenggara acara.",
       },
     ],
   },
@@ -35,12 +31,8 @@ const sections: LegalSection[] = [
     title: { en: "This is a beta", id: "Ini masih beta" },
     body: [
       {
-        en: FEATURES.showcase
-          ? "Payments are simulated: QRIS in Xendit's test mode, or test USDC on the Arbitrum Sepolia test network, neither of which has money value. Nothing you do here moves real money, and penalties below are shown as they would apply, not charged."
-          : "Payments are simulated: QRIS in Xendit's test mode, which has no money value. Nothing you do here moves real money, and penalties below are shown as they would apply, not charged.",
-        id: FEATURES.showcase
-          ? "Pembayaran masih simulasi: QRIS di mode uji Xendit, atau USDC uji di jaringan uji Arbitrum Sepolia, yang dua-duanya tidak bernilai uang. Tidak ada yang kamu lakukan di sini yang memindahkan uang sungguhan, dan penalti di bawah ditampilkan sebagaimana nanti berlaku, tidak ditagihkan."
-          : "Pembayaran masih simulasi: QRIS di mode uji Xendit, yang tidak bernilai uang. Tidak ada yang kamu lakukan di sini yang memindahkan uang sungguhan, dan penalti di bawah ditampilkan sebagaimana nanti berlaku, tidak ditagihkan.",
+        en: "Payments are simulated: QRIS in Xendit's test mode, which has no money value. Nothing you do here moves real money, and penalties below are shown as they would apply, not charged.",
+        id: "Pembayaran masih simulasi: QRIS di mode uji Xendit, yang tidak bernilai uang. Tidak ada yang kamu lakukan di sini yang memindahkan uang sungguhan, dan penalti di bawah ditampilkan sebagaimana nanti berlaku, tidak ditagihkan.",
       },
     ],
   },
@@ -60,9 +52,6 @@ const sections: LegalSection[] = [
       FEATURES.eStamp
         ? { en: "You pay the ticket price plus a service fee (5%, at least Rp25,000) and the e-stamp duty, all shown before you pay. The ticket price is held; the fee is not.", id: "Kamu membayar harga tiket ditambah biaya layanan (5%, minimal Rp25.000) dan bea e-meterai, semuanya terlihat sebelum bayar. Harga tiket ditahan; biaya layanan tidak." }
         : { en: "You pay the ticket price plus a service fee (5%, at least Rp25,000), both shown before you pay. The ticket price is held; the fee is not.", id: "Kamu membayar harga tiket ditambah biaya layanan (5%, minimal Rp25.000), keduanya terlihat sebelum bayar. Harga tiket ditahan; biaya layanan tidak." },
-      // lib/orders/create (priceOf) and lib/payments/usdc: no fee in USDC while it runs on testnet.
-      // Shows abroad are listed only while the hackathon showcase is on (FEATURES.showcase).
-      ...(FEATURES.showcase ? [{ en: "A show abroad is paid differently: in test USDC from your own wallet on the Arbitrum Sepolia test network, with no service fee while it runs there. You sign the payment in your wallet; Lummy sends the transaction and pays its network fee. A refund goes back to the wallet that paid.", id: "Acara luar negeri dibayar dengan cara lain: dengan USDC uji dari wallet-mu sendiri di jaringan uji Arbitrum Sepolia, tanpa biaya layanan selama masih berjalan di sana. Kamu menandatangani pembayarannya di wallet-mu; Lummy yang mengirim transaksinya dan membayar biaya jaringannya. Refund kembali ke wallet yang membayar." }] : []),
       ...(FEATURES.eStamp
         ? []
         : [{ en: "Where the venue checks names, Lummy gives you a draft letter of authorisation with the order's details. The seller signs it on a Rp10,000 stamp and gives it to you with a copy of their ID card. Lummy does not sign it, add an e-stamp or store ID cards yet.", id: "Kalau venue mengecek nama, Lummy memberimu draf surat kuasa berisi data pesanan. Penjual menandatanganinya di atas meterai Rp10.000 dan menyerahkannya kepadamu bersama fotokopi KTP-nya. Lummy belum menandatanganinya, membubuhkan e-meterai, atau menyimpan KTP." }]),
@@ -77,8 +66,8 @@ const sections: LegalSection[] = [
     title: { en: "When something goes wrong", id: "Kalau ada masalah" },
     list: [
       {
-        en: `Silence settles it: ${DISPUTE_WINDOW_H} hours after the show with no claim, the seller is paid automatically.${FEATURES.showcase ? ` An order paid through the escrow on the test network gets ${TESTNET_WINDOW_MIN} minutes instead, so a demo can run to the end; in production it is ${DISPUTE_WINDOW_H} hours too.` : ""}`,
-        id: `Diam berarti beres: ${DISPUTE_WINDOW_H} jam setelah acara tanpa klaim, penjual dibayar otomatis.${FEATURES.showcase ? ` Pesanan yang dibayar lewat escrow di jaringan uji cuma dapat ${TESTNET_WINDOW_MIN} menit, supaya demonya bisa diikuti sampai selesai; di produksi tetap ${DISPUTE_WINDOW_H} jam.` : ""}`,
+        en: `Silence settles it: ${DISPUTE_WINDOW_H} hours after the show with no claim, the seller is paid automatically.`,
+        id: `Diam berarti beres: ${DISPUTE_WINDOW_H} jam setelah acara tanpa klaim, penjual dibayar otomatis.`,
       },
       { en: "A claim needs evidence recorded at the time, such as a photo of the gate scanner, filed within the window. The seller may answer before staff decide.", id: "Klaim butuh bukti yang direkam saat kejadian, misalnya foto layar scanner gate, diajukan dalam masa klaim. Penjual boleh menjawab sebelum staf memutus." },
       // lib/gate/server.ts (refundAtGate): the gate's own record decides, at once.

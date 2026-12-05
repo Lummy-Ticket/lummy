@@ -6,7 +6,6 @@ import { unstable_cache } from "next/cache";
 import type { Category, EventItem, Listing } from "@/lib/mock/types";
 import { GRACE_SECONDS } from "@/lib/payments/hold";
 import { eventPoster } from "@/lib/poster";
-import { teeLink } from "@/lib/tickets/near-ai";
 import { supabaseAdmin } from "./admin";
 import { supabasePublicEnv } from "./env";
 import type { Database } from "./types";
@@ -34,7 +33,7 @@ async function fetchCatalogue(url: string, key: string): Promise<CatalogueData> 
     db.from("tiers").select("id, event_id, name, face_value").order("sort"),
     db
       .from("listings")
-      .select("id, event_id, tier_id, seller_name, ask_price, face_value, quantity, splittable, gate_ktp, autofilled, forgery_score, pdf_suspicious, barcode_duplicate, cleared_at, seat:checks->ai->facts->>seat, barcodes_read:checks->>barcodes, tee:checks->ai->receipt")
+      .select("id, event_id, tier_id, seller_name, ask_price, face_value, quantity, splittable, gate_ktp, autofilled, forgery_score, pdf_suspicious, barcode_duplicate, cleared_at, seat:checks->ai->facts->>seat, barcodes_read:checks->>barcodes")
       .eq("status", "active")
       .order("created_at"),
   ]);
@@ -42,9 +41,10 @@ async function fetchCatalogue(url: string, key: string): Promise<CatalogueData> 
   if (error) throw new Error(error.message);
 
   // A cancelled show leaves the catalogue: nothing about it can be bought or sold any more, and
-  // its orders read their own snapshot.
+  // its orders read their own snapshot. So does a show priced in anything but rupiah: the three
+  // test shows paid in USDC are history (archive/web3-2026-12).
   const events: EventItem[] = (ev.data ?? []).flatMap((e) =>
-    e.id && e.title && e.starts_at && e.category && e.venue && e.city && e.status !== "cancelled"
+    e.id && e.title && e.starts_at && e.category && e.venue && e.city && e.status !== "cancelled" && (e.currency ?? "IDR") === "IDR"
       ? [{
           id: e.id,
           title: e.title,
@@ -61,8 +61,6 @@ async function fetchCatalogue(url: string, key: string): Promise<CatalogueData> 
           transferPolicy: e.transfer_policy,
           capPct: e.cap_pct ?? undefined,
           letterTemplateUrl: e.letter_template_url ?? undefined,
-          country: e.country ?? "ID",
-          currency: e.currency === "USDC" ? "USDC" : "IDR",
           postponed: e.status === "postponed",
         }]
       : []
@@ -89,8 +87,6 @@ async function fetchCatalogue(url: string, key: string): Promise<CatalogueData> 
     // seller and staff.
     seat: l.seat || null,
     realTicket: l.barcodes_read != null,
-    // NEAR HACKATHON: a ticket read in NEAR AI's TEE links its signed receipt, which holds hashes only.
-    teeVerifyUrl: teeLink(l.tee),
   }));
   return { events, listings };
 }

@@ -22,7 +22,7 @@ const MAX_FOLLOWERS = 200;
 const LOOKUPS_AT_ONCE = 20;
 
 const ORDER_COLUMNS =
-  "id, buyer_id, seller_id, event_title, event_date, tier_name, quantity, amount, fee, materai, rail, chain_id, " +
+  "id, buyer_id, seller_id, event_title, event_date, tier_name, quantity, amount, fee, materai, " +
   "disputes(reason, verdict_remedy, refund_amount, decided_at)";
 
 type OrderRow = {
@@ -36,8 +36,6 @@ type OrderRow = {
   amount: number;
   fee: number;
   materai: number;
-  rail: string | null;
-  chain_id: number | null;
   disputes: Claim | Claim[] | null;
 };
 type Claim = { reason: DisputeReason; verdict_remedy: Remedy | null; refund_amount: number | null; decided_at: string | null };
@@ -83,14 +81,12 @@ function factsOf(r: OrderRow): OrderFacts {
     amount: Number(r.amount),
     fee: Number(r.fee),
     materai: Number(r.materai),
-    currency: r.rail === "usdc" ? "USDC" : "IDR",
-    chainId: r.chain_id,
   };
 }
 
 const claimOf = (r: OrderRow) => (Array.isArray(r.disputes) ? r.disputes[0] : r.disputes) ?? null;
 
-/** The order is written and its money held: QRIS (lib/payments/checkout), USDC (lib/payments/usdc), or the straight path (api/orders). The buyer hears it, and so does the seller, whose ticket sold. */
+/** The order is written and its money held: QRIS (lib/payments/checkout) or the straight path (api/orders). The buyer hears it, and so does the seller, whose ticket sold. */
 export function notifyOrderPaid(admin: Admin, orderId: string) {
   queueEmails(`order-paid ${orderId}`, async () => {
     const [row] = await loadOrders(admin, [orderId]);
@@ -214,7 +210,7 @@ export function notifyListingLive(admin: Admin, listingId: string, deadline: num
       return [];
     }
     const [ev, tier, subs] = await Promise.all([
-      admin.from("catalogue_events").select("title, starts_at, status, currency").eq("id", listing.event_id).maybeSingle(),
+      admin.from("catalogue_events").select("title, starts_at, status").eq("id", listing.event_id).maybeSingle(),
       admin.from("tiers").select("name").eq("id", listing.tier_id).maybeSingle(),
       admin
         .from("alert_subscriptions")
@@ -240,7 +236,6 @@ export function notifyListingLive(admin: Admin, listingId: string, deadline: num
       tierName: tier.data.name,
       quantity: listing.quantity,
       askPrice: Number(listing.ask_price),
-      currency: show.currency === "USDC" ? "USDC" : "IDR",
     });
     const to = await addressesOf(admin, people);
     return people.flatMap((id) => mail(to.get(id) ?? null, "tickets-listed", listing.id, letter));
@@ -254,7 +249,7 @@ export function notifyListingReviewed(admin: Admin, listingId: string, cleared: 
     if (error) throw new Error(error.message);
     if (!l) return [];
     const [ev, tier] = await Promise.all([
-      admin.from("catalogue_events").select("title, starts_at, currency").eq("id", l.event_id).maybeSingle(),
+      admin.from("catalogue_events").select("title, starts_at").eq("id", l.event_id).maybeSingle(),
       admin.from("tiers").select("name").eq("id", l.tier_id).maybeSingle(),
     ]);
     const failed = ev.error ?? tier.error;
@@ -268,7 +263,6 @@ export function notifyListingReviewed(admin: Admin, listingId: string, cleared: 
         tierName: tier.data.name,
         quantity: l.quantity,
         askPrice: Number(l.ask_price),
-        currency: ev.data.currency === "USDC" ? "USDC" : "IDR",
       },
       cleared
     );

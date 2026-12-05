@@ -16,7 +16,7 @@ import { PageGate } from "@/components/layout/PageGate";
 import { useAccessGuard } from "@/lib/access";
 import { useCatalogue } from "@/lib/catalogue";
 import { useFormatters, useT } from "@/lib/i18n";
-import { penaltyNote, useUser } from "@/lib/mock";
+import { PENALTY_NOTE, useUser } from "@/lib/mock";
 
 // The camera only exists in the browser.
 const Scanner = dynamic(() => import("@yudiel/react-qr-scanner").then((m) => m.Scanner), {
@@ -35,7 +35,7 @@ type Outcome = {
   tierName?: string;
   quantity?: number;
   firstUse?: { at: string; credential: string; byThisBuyer: boolean };
-  refund?: { amount: number; penalty: number; onChain: boolean } | { error: string };
+  refund?: { amount: number; penalty: number } | { error: string };
 };
 
 type ScanRow = {
@@ -134,8 +134,8 @@ function ResultCard({ o }: { o: Outcome }) {
           <div className="text-sm font-semibold text-neutral-black">{t("The buyer is refunded, right now", "Pembeli direfund, saat ini juga")}</div>
           <p className="text-xs text-neutral-gray mt-1">
             {t(
-              `${formatIDR(refund.amount)} back to the buyer${refund.onChain ? ", through the escrow contract" : ""}. The seller owes a penalty of ${formatIDR(refund.penalty)}${penaltyNote(refund.onChain).en} for selling a ticket that was used. No claim to file, nobody to judge it: the gate's record is the proof.`,
-              `${formatIDR(refund.amount)} kembali ke pembeli${refund.onChain ? ", lewat kontrak escrow" : ""}. Penjual kena penalti ${formatIDR(refund.penalty)}${penaltyNote(refund.onChain).id} karena menjual tiket yang sudah dipakai. Tanpa klaim, tanpa perlu diputus: catatan gate inilah buktinya.`
+              `${formatIDR(refund.amount)} back to the buyer. The seller owes a penalty of ${formatIDR(refund.penalty)}${PENALTY_NOTE.en} for selling a ticket that was used. No claim to file, nobody to judge it: the gate's record is the proof.`,
+              `${formatIDR(refund.amount)} kembali ke pembeli. Penjual kena penalti ${formatIDR(refund.penalty)}${PENALTY_NOTE.id} karena menjual tiket yang sudah dipakai. Tanpa klaim, tanpa perlu diputus: catatan gate inilah buktinya.`
             )}
           </p>
         </div>

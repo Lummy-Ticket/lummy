@@ -10,7 +10,6 @@ import { revalidateTag } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notifyOrderPaid } from "@/lib/email/notify";
 import { checkPurchase, loadPurchase, orderInsert, priceOf } from "@/lib/orders/create";
-import { queueLedgerSync } from "@/lib/orders/ledger";
 import { paidListingAllowed } from "@/lib/orders/unpaid";
 import type { Database } from "@/lib/supabase/types";
 import { GRACE_SECONDS, HOLD_MINUTES } from "./hold";
@@ -280,9 +279,7 @@ async function ensureOrder(admin: Admin, row: PaymentRow): Promise<string | null
     if (ins.error.code === "23505") return orderIdOf(admin, row.id);
     throw new Error(ins.error.message);
   }
-  // The public record on chain follows once the answer is sent (docs/09 §7), and so does the
-  // buyer's email. Only the writer of the order gets here, so it goes once.
-  queueLedgerSync(admin, ins.data.id);
+  // The buyer's email follows once the answer is sent. Only the writer of the order gets here, so it goes once.
   notifyOrderPaid(admin, ins.data.id);
   return ins.data.id;
 }
@@ -512,7 +509,6 @@ export async function startCheckout(
   // A start that cannot go ahead leaves the buyer's other hold alone.
   const check = await checkPurchase(admin, buyerId, listingId);
   if (!check.ok) return check;
-  if (check.purchase.event.currency !== "IDR") return fail(400, "acara ini dibayar dengan USDC dari wallet, bukan QRIS");
   if (!paidListingAllowed(check.purchase.listing, cfg.testMode)) {
     return fail(409, "listing contoh tidak dijual dengan uang sungguhan");
   }

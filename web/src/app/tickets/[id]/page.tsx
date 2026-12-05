@@ -6,8 +6,8 @@ import Link from "next/link";
 import Image from "next/image";
 import toast from "react-hot-toast";
 import {
-  ArrowLeft, Lock, CheckCircle2, ExternalLink, Copy, FileText, CreditCard, ShieldCheck,
-  AlertTriangle, Loader2, Paperclip, ChevronDown, Repeat, Timer, Gavel,
+  ArrowLeft, Lock, CheckCircle2, FileText, CreditCard,
+  AlertTriangle, Loader2, Paperclip, Repeat, Timer, Gavel,
   FlaskConical, XCircle, MapPin, Clock, Ticket, Download, MinusCircle, Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,50 +20,17 @@ import { PageGate } from "@/components/layout/PageGate";
 import { useT, useFormatters } from "@/lib/i18n";
 import { EscrowStatusPill } from "@/components/common/EscrowStatusPill";
 import { EscrowSteps } from "@/components/common/EscrowSteps";
-import { EscrowTimeline } from "@/components/common/EscrowTimeline";
 import { EntryPass } from "@/components/tickets/EntryPass";
 import { PageContainer } from "@/components/layout/PageContainer";
-import {useOrders, useUser, explorerAddr, shortHash, phaseOf, msUntilRelease, disputeDeadlineISO, endedAtISO, canRefundPostponed, checkEvidence, mockEvidenceOptions, DISPUTE_WINDOW_H, reasonMeta, availableReasons, reasonBlockedNote, canFileDispute, REMEDY_LABEL, penaltyNote, windowMs, windowLabel, withChainSnapshot, type DisputeEvidence, type DisputeReason,
+import {useOrders, useUser, phaseOf, msUntilRelease, disputeDeadlineISO, endedAtISO, canRefundPostponed, checkEvidence, mockEvidenceOptions, DISPUTE_WINDOW_H, reasonMeta, availableReasons, reasonBlockedNote, canFileDispute, REMEDY_LABEL, PENALTY_NOTE, WINDOW_MS, WINDOW_LABEL, type DisputeEvidence, type DisputeReason,
 } from "@/lib/mock";
-import { chainAction, chainWritable, useChainHistory, useChainInfo, useChainListing, usdcText } from "@/lib/chain/client";
-import { explorerAddress as onchainExplorerAddress, explorerTx as chainExplorerTx } from "@/lib/chain/format";
-import { DEPLOYMENTS, LEDGERS } from "@/lib/chain/deployments";
-import { shortAddress } from "@/lib/chain/format";
 import { OrderError, orderAction, uploadEvidence, useAccountOrders } from "@/lib/orders/client";
 import { useCatalogue } from "@/lib/catalogue";
 import { FEATURES } from "@/lib/features";
 import { publicSellerName } from "@/lib/listings/rules";
 import { CONTACT_EMAIL } from "@/components/legal/LegalPage";
 
-/** The escrow that new on-chain orders go to, shown even on sample orders so anyone can inspect it. */
-/** A transaction's page on the explorer of the chain this order is on. */
-const onchainTx = (c: { chainId?: number }, hash: string) => chainExplorerTx(c.chainId ?? 421614, hash) ?? undefined;
-const LIVE_ESCROW = DEPLOYMENTS[421614]?.escrow;
-const LIVE_LEDGER = LEDGERS[421614]?.ledger;
-/**
- * Real public records from test runs on Arbitrum Sepolia, the ones the docs cite (public-repo.md,
- * mirror/README.md), so a sample order can point at the real thing instead of a bare address.
- */
-const EXAMPLE_PROOFS = {
-  usdcPaidOut: "0xc9b869a2c8bba81a4e564ea2126c0651ecef9ddd612d94bd8818cca1f20666bc",
-  qrisRefunded: "0x92b4028867b6babeb33c6f262bdbdb04f2396faf067b57d31a9acf6778948691",
-};
-
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-function ChainRow({ label, value, href, onCopy }: { label: string; value: string; href?: string; onCopy?: () => void }) {
-  const t = useT();
-  return (
-    <div className="flex items-center justify-between gap-3 py-2.5 border-b border-dashed border-neutral-light-gray-1 last:border-0">
-      <span className="text-xs text-neutral-gray shrink-0">{label}</span>
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="font-mono text-xs text-neutral-black truncate">{value}</span>
-        {onCopy && <button onClick={onCopy} aria-label={t("Copy", "Salin")} className="text-neutral-gray hover:text-primary-navy cursor-pointer shrink-0"><Copy className="w-3.5 h-3.5" /></button>}
-        {href && <a href={href} target="_blank" rel="noreferrer" className="text-primary-navy hover:opacity-70 shrink-0"><ExternalLink className="w-3.5 h-3.5" /></a>}
-      </div>
-    </div>
-  );
-}
 
 function CheckRow({ ok, unknown, label, detail }: { ok: boolean; unknown?: boolean; label: string; detail: string }) {
   return (
@@ -116,26 +83,8 @@ export default function OrderDetailPage() {
   const cancelEvent = useOrders((s) => s.cancelEvent);
   const postponeEvent = useOrders((s) => s.postponeEvent);
   const refundPostponed = useOrders((s) => s.refundPostponed);
-  const syncChain = useOrders((s) => s.syncChain);
-  const settleChain = useOrders((s) => s.settleChain);
 
-  // On-chain orders mirror the contract: status, window and deadline come from there. A sample
-  // order stores what it said; an account's order shows it over what the database holds.
-  const chainInfo = useChainInfo();
-  const { data: live, refresh: refreshLive } = useChainListing(stored?.chain?.listingId);
-  const order = useMemo(() => (account && stored && live ? withChainSnapshot(stored, live) : stored), [account, stored, live]);
-  // The same escrow told from the contract's own events, for the history below and the public proof page.
-  const { data: history, refresh: refreshHistory } = useChainHistory(stored?.chain?.listingId, 15000, "escrow");
-  const liveStep = live ? `${live.status}:${live.disputed}` : "";
-  useEffect(() => {
-    if (liveStep) refreshHistory();
-  }, [liveStep, refreshHistory]);
-  // A QRIS order's public record (docs/09 §7): the same story, from the ledger contract's events.
-  const { data: ledgerHistory, refresh: refreshLedger } = useChainHistory(stored?.ledger?.id, 15000, "ledger");
-  const ledgerStep = stored?.ledger ? `${stored.escrowStatus}:${stored.ledger.status}` : "";
-  useEffect(() => {
-    if (ledgerStep) refreshLedger();
-  }, [ledgerStep, refreshLedger]);
+  const order = stored;
   const releaseTried = useRef(0);
 
   const mounted = useHydrated();
@@ -146,9 +95,6 @@ export default function OrderDetailPage() {
   const catalogue = useCatalogue();
   const [showKtp, setShowKtp] = useState(false);
   const [ktpOpen, setKtpOpen] = useState(false);
-  // Open by itself on a sample order, whose section links the example public records; a click wins.
-  const [proofPref, setProofPref] = useState<boolean | null>(null);
-  const showProof = FEATURES.showcase && (proofPref ?? !account);
   // Taking the money back from a postponed show gives the ticket up, so it asks twice.
   const [optingOut, setOptingOut] = useState(false);
 
@@ -173,54 +119,21 @@ export default function OrderDetailPage() {
     return () => clearInterval(t);
   }, [sweepAutoRelease]);
 
-  // Every fresh read from the contract is mirrored into a sample order.
-  useEffect(() => {
-    if (!account && sampleOrder?.chain && live) syncChain(sampleOrder.id, live);
-  }, [account, sampleOrder?.id, sampleOrder?.chain, live, syncChain]);
-
-  // Silence settles it: once the contract's window has passed without a dispute, the payout goes
-  // out. The contract lets anyone trigger it; here the operator does, one attempt at a time.
-  useEffect(() => {
-    if (account || !order?.chain || !live || live.status !== "DisputeWindow" || live.disputed) return;
-    // The contract's clock decides, not this device's: a skewed laptop must not fire early.
-    if (live.now <= live.deadline || !chainWritable(chainInfo)) return;
-    if (now - releaseTried.current < 20_000) return;
-    releaseTried.current = now;
-    const orderId = order.id;
-    chainAction(order.chain.listingId, "release")
-      .then((r) => {
-        settleChain(orderId, { escrowStatus: "RELEASED", tx: r.tx, withdrawals: r.withdrawals, autoReleased: true });
-        toast.success(t("The window closed in silence. The contract paid the seller.", "Masa sengketa lewat tanpa klaim. Kontrak membayar penjual."));
-        refreshLive();
-      })
-      .catch((e) => toast.error(`${t("Payout not sent yet", "Pencairan belum terkirim")}: ${errText(e)}`));
-  }, [account, order, live, now, chainInfo, settleChain, refreshLive, t]);
-
-  // The same rule for an account's order, carried out by the server: it checks the window on its
-  // own clock (or the contract's), so asking early changes nothing.
+  // Silence settles an account's order too, carried out by the server: it checks the window on its
+  // own clock, so asking early changes nothing.
   useEffect(() => {
     if (!account || !stored || stored.escrowStatus !== "LOCKED") return;
-    const settledOnChain = !!live && (live.status === "Released" || live.status === "Refunded");
-    const due = stored.chain
-      ? settledOnChain || (!!live && live.status === "DisputeWindow" && !live.disputed && live.now > live.deadline)
-      : phaseOf(stored, now) === "WINDOW_CLOSED";
-    if (!due || now - releaseTried.current < 20_000) return;
+    if (phaseOf(stored, now) !== "WINDOW_CLOSED" || now - releaseTried.current < 20_000) return;
     releaseTried.current = now;
     orderAction(stored.id, { action: "settle" })
       .then(() => {
-        if (!settledOnChain)
-          toast.success(
-            stored.chain
-              ? t("The window closed in silence. The contract paid the seller.", "Masa sengketa lewat tanpa klaim. Kontrak membayar penjual.")
-              : t("The window closed in silence. Lummy paid the seller.", "Masa klaim lewat tanpa klaim. Lummy mencairkan pembayaran ke penjual.")
-          );
+        toast.success(t("The window closed in silence. Lummy paid the seller.", "Masa klaim lewat tanpa klaim. Lummy mencairkan pembayaran ke penjual."));
         refreshOrder();
-        refreshLive();
       })
       .catch((e) => {
         if (!(e instanceof OrderError && e.status === 409)) toast.error(`${t("Payout not sent yet", "Pencairan belum terkirim")}: ${errText(e)}`);
       });
-  }, [account, stored, live, now, refreshOrder, refreshLive, t]);
+  }, [account, stored, now, refreshOrder, t]);
 
   // Which files can back this particular claim, and how they read. The sample files are for the
   // sample personas and the demo accounts; any other account uploads a photo of its own.
@@ -268,22 +181,11 @@ export default function OrderDetailPage() {
   const left = msUntilRelease(order, now);
   const deadline = disputeDeadlineISO(order);
   const endedAt = endedAtISO(order, now);
-  const elapsed = Number.isFinite(left) ? Math.min(1, Math.max(0, 1 - left / windowMs(order))) : 0;
-  const win = windowLabel(order);
-  const onchain = order.chain;
-  // An account's QRIS order, while no real money moves (FEATURES.payouts): its release is a ledger
-  // entry, and nothing reaches the seller's bank, so the page does not say the seller was paid.
-  const ledgerOnly = account && !order.chain && order.currency !== "USDC" && !FEATURES.payouts;
-  // The timeline below: an escrow's own events, or a QRIS order's public record.
-  const record =
-    onchain && history
-      ? { history, live, proofId: onchain.listingId }
-      : order.ledger?.id && ledgerHistory
-        ? { history: ledgerHistory, live: null, proofId: order.ledger.id }
-        : null;
-  const ledgerContract = order.ledger?.contract ?? LIVE_LEDGER;
-  const ledgerTestnet = (order.ledger?.chainId ?? 421614) !== 42161;
-  const canWrite = chainWritable(chainInfo);
+  const elapsed = Number.isFinite(left) ? Math.min(1, Math.max(0, 1 - left / WINDOW_MS)) : 0;
+  const win = WINDOW_LABEL;
+  // An account's QRIS order, while no real money moves (FEATURES.payouts): its release is only
+  // recorded, and nothing reaches the seller's bank, so the page does not say the seller was paid.
+  const recordedOnly = account && !FEATURES.payouts;
   const filedReason = order.dispute ? reasonMeta(order.dispute.reason) : null;
   // A paid-out order's ticket file is deleted a month after the show (lib/retention.ts).
   const ticketGone = order.escrowStatus === "RELEASED" && !!order.eventEndsAtISO && isGone(ticketFileGoneAt(order.eventEndsAtISO), now);
@@ -294,7 +196,6 @@ export default function OrderDetailPage() {
   const meta = reason ? reasonMeta(reason) : null;
   const needsFile = !!meta && meta.proof !== "DOCS" && meta.proof !== "NONE";
 
-  const copy = (value: string) => { navigator.clipboard?.writeText(value); toast.success(t("Copied", "Disalin")); };
 
   const finishEvent = () => {
     setActing(true);
@@ -323,8 +224,8 @@ export default function OrderDetailPage() {
     setActing(true);
     try {
       if (account) {
-        // The server files it, and on a chain order raises the flag in the contract as well. An
-        // uploaded photo goes by its path: the server reads the file again rather than trust this page.
+        // The server files it. An uploaded photo goes by its path: the server reads the file again
+        // rather than trust this page.
         await orderAction(
           order.id,
           evidence?.upload
@@ -333,16 +234,12 @@ export default function OrderDetailPage() {
         );
         refreshOrder();
       } else {
-        // On chain the dispute is a real flag that freezes the payout, sent by the operator for the buyer.
-        if (onchain) await chainAction(onchain.listingId, "dispute");
-        else await new Promise((r) => setTimeout(r, 1300));
+        await new Promise((r) => setTimeout(r, 1300));
         openDispute(order.id, { reason, note: { en: note, id: note }, evidence: evidence ?? undefined });
       }
-      if (onchain) refreshLive();
       toast.success(t("Claim filed. The Lummy team will review your evidence.", "Klaim diajukan. Tim Lummy akan meninjau buktimu."));
     } catch (e) {
-      const what = onchain ? t("The contract refused the dispute", "Kontrak menolak sengketa") : t("The claim was not filed", "Klaim gagal diajukan");
-      toast.error(`${what}: ${errText(e)}`);
+      toast.error(`${t("The claim was not filed", "Klaim gagal diajukan")}: ${errText(e)}`);
     } finally {
       setActing(false);
     }
@@ -353,22 +250,6 @@ export default function OrderDetailPage() {
     if (!account) return markDocsAccessed(order.id, which);
     if (order.docsAccessed?.[which === "letter" ? "letterAtISO" : "sellerIdAtISO"]) return;
     orderAction(order.id, { action: "docs", which }).then(refreshOrder, () => undefined);
-  };
-
-  // The organiser pulled the show: on chain that is an operator refund, allowed while the window is open.
-  const cancelOnchain = async () => {
-    if (!onchain) return;
-    setActing(true);
-    try {
-      const r = await chainAction(onchain.listingId, "refund");
-      settleChain(order.id, { escrowStatus: "REFUNDED", tx: r.tx, withdrawals: r.withdrawals, autoRefundReason: "EVENT_CANCELLED" });
-      refreshLive();
-      toast.success(t("Refunded on chain. The money is back with the buyer.", "Refund di chain. Dananya sudah kembali ke pembeli."));
-    } catch (e) {
-      toast.error(`${t("The contract refused the refund", "Kontrak menolak refund")}: ${errText(e)}`);
-    } finally {
-      setActing(false);
-    }
   };
 
   // The show moved: the buyer may take the money back instead of keeping the ticket for the new date.
@@ -440,28 +321,20 @@ export default function OrderDetailPage() {
             <EscrowStatusPill phase={phase} />
           </div>
 
-          <div className="tabular-nums font-bold text-3xl text-neutral-black mb-1">{formatMoney(order.amount, order.currency)}</div>
-          {order.buyerWallet && (
-            <p data-paid-wallet className="text-xs text-neutral-gray mb-1">
-              {t("Paid in USDC from wallet", "Dibayar USDC dari wallet")} <span className="font-mono text-neutral-black">{shortAddress(order.buyerWallet)}</span>
-            </p>
-          )}
+          <div className="tabular-nums font-bold text-3xl text-neutral-black mb-1">{formatMoney(order.amount)}</div>
           <p className="text-sm text-neutral-gray">
-            {/* Where the money is, said the same way as How it works and the proof page: the escrow
-                contract for an on-chain order, the payment provider for QRIS. */}
+            {/* Where the money is, said the same way as How it works: the payment provider for QRIS. */}
             {phase === "PRE_EVENT" &&
-              (order.chain || order.currency === "USDC"
-                ? t("Locked in the escrow contract on Arbitrum until the show is over, not paid to the seller.", "Dikunci di kontrak escrow di Arbitrum sampai konser selesai, tidak dibayarkan ke penjual.")
-                : account
+              (account
                   ? t("Held by our payment provider (Xendit) until the show is over, not paid to the seller.", "Dipegang penyedia pembayaran kami (Xendit) sampai konser selesai, tidak dibayarkan ke penjual.")
                   : t("Held until the show is over, not paid to the seller. A sample order: no money moved.", "Ditahan sampai konser selesai, tidak dibayarkan ke penjual. Pesanan contoh: tidak ada uang yang berpindah."))}
             {phase === "WINDOW_OPEN" && t("The show is over. Funds stay locked while the claim window runs.", "Konser sudah selesai. Dana tetap terkunci selama masa klaim berjalan.")}
             {phase === "WINDOW_CLOSED" && t("The window has elapsed. Releasing to the seller.", "Masa klaim sudah lewat. Dana sedang dicairkan ke penjual.")}
             {phase === "IN_REVIEW" && t("Frozen while the Lummy team reviews the claim. Nothing moves until there is a verdict.", "Dibekukan selama tim Lummy meninjau klaim. Tidak ada yang bergerak sampai ada putusan.")}
-            {phase === "RELEASED" && !ledgerOnly && (order.autoReleased
+            {phase === "RELEASED" && !recordedOnly && (order.autoReleased
               ? t(`Paid out to the seller. No dispute was filed within ${win.en}.`, `Sudah cair ke penjual. Tidak ada klaim dalam ${win.id}.`)
               : t("Paid out to the seller after the Lummy team reviewed the claim.", "Cair ke penjual setelah tim Lummy meninjau klaim."))}
-            {phase === "RELEASED" && ledgerOnly && (order.autoReleased
+            {phase === "RELEASED" && recordedOnly && (order.autoReleased
               ? t(`Released to the seller: no claim was filed within ${win.en}. Bank payouts are not live yet.`, `Dilepas untuk penjual: tidak ada klaim dalam ${win.id}. Pencairan ke rekening belum aktif.`)
               : t("Released to the seller after the Lummy team reviewed the claim. Bank payouts are not live yet.", "Dilepas untuk penjual setelah tim Lummy meninjau klaim. Pencairan ke rekening belum aktif."))}
             {phase === "REFUNDED" && (order.autoRefundReason === "EVENT_CANCELLED"
@@ -506,7 +379,7 @@ export default function OrderDetailPage() {
                   "Tiketmu tetap berlaku untuk tanggal baru dan dananya tetap ditahan sampai saat itu. Kalau tanggal barunya tidak cocok, ambil uangmu kembali, termasuk biaya layanan, selama acaranya belum mulai. Dua-duanya tidak perlu tim Lummy."
                 )}
               </p>
-              {canRefundPostponed(order, now) && !(onchain && !account) && (
+              {canRefundPostponed(order, now) && (
                 <button
                   data-postponed-refund
                   disabled={acting}
@@ -535,7 +408,7 @@ export default function OrderDetailPage() {
                 <div className="h-full bg-secondary-brown-dark/70 transition-all" style={{ width: `${elapsed * 100}%` }} />
               </div>
               <p className="text-xs text-secondary-brown-dark mt-2.5 leading-relaxed">
-                {ledgerOnly
+                {recordedOnly
                   ? t(
                       "Staying silent counts as a valid handover, so the release is recorded on its own. Bank payouts are not live yet, so no money is paid out.",
                       "Diam berarti serah-terima beres, jadi pelepasan dananya tercatat dengan sendirinya. Pencairan ke rekening belum aktif, jadi belum ada uang yang dicairkan."
@@ -591,8 +464,8 @@ export default function OrderDetailPage() {
                       <Gavel className="w-3.5 h-3.5" /> {t("Verdict", "Putusan")}: {t(REMEDY_LABEL[order.dispute.verdict.remedy].en.toLowerCase(), REMEDY_LABEL[order.dispute.verdict.remedy].id.toLowerCase())}
                       {order.dispute.verdict.sellerPenalty > 0 && (
                         <span className="ml-1 font-normal text-neutral-gray">
-                          · {t("seller penalty", "penalti penjual")} {formatMoney(order.dispute.verdict.sellerPenalty, order.currency)}
-                          {t(penaltyNote(!!order.chain || order.currency === "USDC").en, penaltyNote(!!order.chain || order.currency === "USDC").id)}
+                          · {t("seller penalty", "penalti penjual")} {formatMoney(order.dispute.verdict.sellerPenalty)}
+                          {t(PENALTY_NOTE.en, PENALTY_NOTE.id)}
                         </span>
                       )}
                     </div>
@@ -603,187 +476,57 @@ export default function OrderDetailPage() {
             </div>
           )}
 
-          {/* On-chain proof, hidden by default: web2 first. Gone while the showcase is off (FEATURES.showcase). */}
-          {FEATURES.showcase && (
-          <button
-            onClick={() => setProofPref(!showProof)}
-            aria-expanded={showProof}
-            className="mt-5 flex items-center gap-1.5 text-xs text-primary-navy font-medium hover:opacity-80 cursor-pointer"
-          >
-            <ShieldCheck className="w-3.5 h-3.5" /> {showProof ? t("Hide technical details", "Sembunyikan detail teknis") : t("Verify it yourself on-chain", "Cek sendiri on-chain")}
-            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showProof ? "rotate-180" : ""}`} />
-          </button>
-          )}
-          {showProof && onchain && (
-            <div className="mt-3">
-              <div className="bg-secondary-blue-extra rounded-2xl p-4">
-                <ChainRow label={t("Escrow contract", "Kontrak escrow")} value={shortHash(onchain.escrow)} href={onchainExplorerAddress(onchain.chainId ?? 421614, onchain.escrow) ?? undefined} onCopy={() => copy(onchain.escrow)} />
-                <ChainRow label={t("Status on chain", "Status di kontrak")} value={(live?.status ?? onchain.status ?? "…") + (live?.disputed ? t(", disputed", ", disengketakan") : "")} />
-                <ChainRow label={t("Locked in the contract", "Terkunci di kontrak")} value={onchain.chainId === 42161 ? usdcText(onchain.price) : t(`${usdcText(onchain.price)} (testnet)`, `${usdcText(onchain.price)} (testnet)`)} />
-                <ChainRow label={t("Listing tx", "Tx listing")} value={shortHash(onchain.txs.create)} href={onchainTx(onchain, onchain.txs.create)} onCopy={() => copy(onchain.txs.create)} />
-                <ChainRow label={t("Funding tx", "Tx dana dikunci")} value={shortHash(onchain.txs.fund)} href={onchainTx(onchain, onchain.txs.fund)} onCopy={() => copy(onchain.txs.fund)} />
-                <ChainRow label={t("Handover proof tx", "Tx bukti serah terima")} value={shortHash(onchain.txs.handover)} href={onchainTx(onchain, onchain.txs.handover)} onCopy={() => copy(onchain.txs.handover)} />
-                {onchain.txs.settle && (
-                  <ChainRow label={order.escrowStatus === "RELEASED" ? t("Release tx", "Tx pencairan") : t("Refund tx", "Tx refund")} value={shortHash(onchain.txs.settle)} href={onchainTx(onchain, onchain.txs.settle)} onCopy={() => copy(onchain.txs.settle!)} />
-                )}
-                {(onchain.txs.withdrawals ?? []).map((w) => (
-                  <ChainRow key={w} label={t("Payout tx", "Tx kirim dana")} value={shortHash(w)} href={onchainTx(onchain, w)} onCopy={() => copy(w)} />
-                ))}
-                <ChainRow label={t("Release condition", "Syarat pencairan")} value={t(`Event end + ${win.en}`, `Acara selesai + ${win.id}`)} />
-                <ChainRow label={t("Network", "Jaringan")} value={onchain.chainId === 42161 ? "Arbitrum One (42161)" : "Arbitrum Sepolia (421614)"} />
-              </div>
-              <p className="flex items-center gap-1.5 text-xs text-neutral-gray mt-3">
-                <ShieldCheck className="w-3.5 h-3.5 text-secondary-green-dark" /> {t("Do not take our word for it, read the contract.", "Jangan percaya kami, baca kontraknya sendiri.")}
-              </p>
-            </div>
-          )}
-          {showProof && !onchain && order.ledger && (
-            <div className="mt-3 rounded-2xl bg-secondary-blue-extra p-4 text-xs text-neutral-gray leading-relaxed">
-              {ledgerTestnet
-                ? t(
-                    "This order was paid by QRIS in Xendit's test mode. The money is held by the payment provider, not on chain; every step of the order is written to the public contract below, on Arbitrum Sepolia, where nobody can change it afterwards.",
-                    "Pesanan ini dibayar lewat QRIS di mode uji Xendit. Uangnya dipegang penyedia pembayaran, bukan di chain; setiap langkah pesanan ditulis ke kontrak publik berikut, di Arbitrum Sepolia, dan tidak bisa diubah siapa pun."
-                  )
-                : t(
-                    "This order was paid by QRIS. The money is held by the payment provider, not on chain; every step of the order is written to the public contract below, on Arbitrum, where nobody can change it afterwards.",
-                    "Pesanan ini dibayar lewat QRIS. Uangnya dipegang penyedia pembayaran, bukan di chain; setiap langkah pesanan ditulis ke kontrak publik berikut, di Arbitrum, dan tidak bisa diubah siapa pun."
-                  )}
-              {order.ledger.status === "Pending" && !order.ledger.stuck && (
-                <p className="mt-2">{t("The first entry is being written now and appears here in a moment.", "Catatan pertamanya sedang ditulis dan sebentar lagi muncul di sini.")}</p>
-              )}
-              {order.ledger.stuck && (
-                <p className="mt-2 text-secondary-orange-dark">
-                  {t("The contract refused one step of this order; our team is checking it.", "Kontrak menolak satu langkah pesanan ini; tim kami sedang memeriksanya.")}
-                </p>
-              )}
-              {ledgerContract && (
-                <a href={explorerAddr(ledgerContract)} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-1.5 font-mono text-primary-navy">
-                  {shortHash(ledgerContract)} <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
-            </div>
-          )}
-          {showProof && !onchain && !order.ledger && (
-            <div className="mt-3 rounded-2xl bg-secondary-blue-extra p-4 text-xs text-neutral-gray leading-relaxed">
-              {account
-                ? t(
-                    "The payment for this order was simulated, so nothing is locked on chain. Orders placed with the chain mode on are real escrows in the contract below, on Arbitrum Sepolia.",
-                    "Pembayaran pesanan ini simulasi, jadi tidak ada yang dikunci di chain. Pesanan yang dibuat dengan mode chain aktif jadi escrow sungguhan di kontrak berikut, di Arbitrum Sepolia."
-                  )
-                : t(
-                    "This is a sample order, so it has no transactions on chain. Orders placed with the chain mode on are real escrows in the contract below, on Arbitrum Sepolia.",
-                    "Ini pesanan contoh, jadi tidak punya transaksi di chain. Pesanan yang dibuat dengan mode chain aktif jadi escrow sungguhan di kontrak berikut, di Arbitrum Sepolia."
-                  )}
-              {LIVE_ESCROW && (
-                <a href={explorerAddr(LIVE_ESCROW)} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-1.5 font-mono text-primary-navy">
-                  {shortHash(LIVE_ESCROW)} <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
-              {/* Not a dead end: two real records from test runs, read from the contracts like any other. */}
-              <div data-example-proofs className="mt-3 pt-3 border-t border-dashed border-neutral-light-gray-1">
-                <div className="font-medium text-neutral-black">{t("See real records on the test network", "Lihat catatan sungguhan di jaringan uji")}</div>
-                <Link href={`/proof/${EXAMPLE_PROOFS.usdcPaidOut}`} className="mt-1.5 flex items-start gap-1.5 text-primary-navy font-medium hover:opacity-80">
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  {t("A USDC escrow: test USDC locked, handover recorded, paid out to the seller", "Escrow USDC: USDC uji dikunci, serah terima dicatat, cair ke penjual")}
-                </Link>
-                <Link href={`/proof/${EXAMPLE_PROOFS.qrisRefunded}`} className="mt-1.5 flex items-start gap-1.5 text-primary-navy font-medium hover:opacity-80">
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  {t("A QRIS test order: paid, claimed, refunded by the Lummy team's ruling", "Pesanan QRIS uji: dibayar, diklaim, direfund lewat putusan tim Lummy")}
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {/* History: a chain order or a QRIS order reads it from the contract's events, anything else from our records. */}
-          {record ? (
-            <div className="mt-5">
-              <EscrowTimeline history={record.history} live={record.live} />
-              {/* The public side of this private page: the same record with no names and no ticket, for
-                  anyone the buyer or seller wants to show it to. The link carries the order only as a
-                  way back for whoever opened it from here; the copied link does not. */}
-              {FEATURES.showcase && (
-              <div data-proof-card className="mt-3 rounded-2xl bg-secondary-blue-extra p-3 flex flex-col gap-2">
-                <div className="flex items-start gap-2">
-                  <ShieldCheck className="w-4 h-4 text-primary-navy shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-sm font-semibold text-neutral-black">{t("Public proof of this order", "Bukti publik pesanan ini")}</div>
-                    <p className="text-xs text-neutral-gray mt-0.5">
-                      {t(
-                        "A page anyone can open without an account, read straight from the contract: where the money stands and every step so far. No names, no ticket, nothing from this page.",
-                        "Halaman yang bisa dibuka siapa pun tanpa akun, dibaca langsung dari kontrak: posisi uangnya dan tiap langkah sejauh ini. Tanpa nama, tanpa tiket, tanpa isi halaman ini."
-                      )}
-                    </p>
-                  </div>
+          <div className="mt-5">
+            <div className="text-xs text-neutral-gray mb-2">{t("History", "Riwayat")}</div>
+            <ol className="relative border-l-2 border-dashed border-neutral-light-gray-1 ml-1.5 flex flex-col gap-4">
+              <li className="pl-4 relative">
+                <span className="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-lummy-500 border-2 border-neutral-white" />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm text-neutral-black">{t("Money held", "Dana ditahan")}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs pl-6">
-                  <Link href={`/proof/${record.proofId}?order=${encodeURIComponent(order.id)}`} className="inline-flex items-center gap-1.5 text-primary-navy font-medium hover:opacity-80">
-                    <ExternalLink className="w-3.5 h-3.5" /> {t("Open the proof page", "Buka halaman bukti")}
-                  </Link>
-                  <button
-                    onClick={() => copy(`${window.location.origin}/proof/${record.proofId}`)}
-                    className="inline-flex items-center gap-1.5 text-neutral-gray hover:text-primary-navy cursor-pointer"
-                  >
-                    <Copy className="w-3.5 h-3.5" /> {t("Copy the link to share", "Salin tautan untuk dibagikan")}
-                  </button>
-                </div>
-              </div>
-              )}
-            </div>
-          ) : (
-            <div className="mt-5">
-              <div className="text-xs text-neutral-gray mb-2">{t("History", "Riwayat")}</div>
-              <ol className="relative border-l-2 border-dashed border-neutral-light-gray-1 ml-1.5 flex flex-col gap-4">
+                <span className="text-xs text-neutral-gray">{formatDateTime(order.createdAtISO)}</span>
+              </li>
+              {endedAt && (
                 <li className="pl-4 relative">
                   <span className="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-lummy-500 border-2 border-neutral-white" />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm text-neutral-black">{t("Money held", "Dana ditahan")}</span>
-                    {showProof && onchain && <a href={onchainTx(onchain, onchain.txs.fund)} target="_blank" rel="noreferrer" className="text-xs text-primary-navy flex items-center gap-1 shrink-0">{shortHash(onchain.txs.fund, 4)} <ExternalLink className="w-3 h-3" /></a>}
-                  </div>
-                  <span className="text-xs text-neutral-gray">{formatDateTime(order.createdAtISO)}</span>
+                  <span className="text-sm text-neutral-black">{t(`Event finished, ${win.en} window opened`, `Acara selesai, masa klaim ${win.id} dibuka`)}</span>
+                  <span className="block text-xs text-neutral-gray">{formatDateTime(endedAt)}</span>
                 </li>
-                {endedAt && (
-                  <li className="pl-4 relative">
-                    <span className="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-lummy-500 border-2 border-neutral-white" />
-                    <span className="text-sm text-neutral-black">{t(`Event finished, ${win.en} window opened`, `Acara selesai, masa klaim ${win.id} dibuka`)}</span>
-                    <span className="block text-xs text-neutral-gray">{formatDateTime(endedAt)}</span>
-                  </li>
-                )}
-                {order.dispute && (
-                  <li className="pl-4 relative">
-                    <span className="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-secondary-orange-dark border-2 border-neutral-white" />
-                    <span className="text-sm text-neutral-black">{t("Claim filed with evidence", "Klaim diajukan dengan bukti")}</span>
-                    <span className="block text-xs text-neutral-gray">{formatDateTime(order.dispute.openedAtISO)}</span>
-                  </li>
-                )}
-                {order.escrowStatus === "RELEASED" || order.escrowStatus === "REFUNDED" ? (
-                  <li className="pl-4 relative">
-                    <span className={`absolute -left-[7px] top-1 w-3 h-3 rounded-full border-2 border-neutral-white ${order.escrowStatus === "RELEASED" ? "bg-secondary-green-dark" : "bg-neutral-gray"}`} />
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm text-neutral-black">
-                        {order.escrowStatus === "RELEASED"
-                          ? order.autoReleased
-                            ? t("Auto-released to seller", "Cair otomatis ke penjual")
-                            : t("Released to seller by verdict", "Cair ke penjual lewat putusan")
-                          : t("Refunded to buyer", "Dikembalikan ke pembeli")}
-                      </span>
-                      {showProof && onchain?.txs.settle && <a href={onchainTx(onchain, onchain.txs.settle)} target="_blank" rel="noreferrer" className="text-xs text-primary-navy flex items-center gap-1 shrink-0">{shortHash(onchain.txs.settle, 4)} <ExternalLink className="w-3 h-3" /></a>}
-                    </div>
-                  </li>
-                ) : (
-                  <li className="pl-4 relative">
-                    <span className="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-neutral-light-gray-1 border-2 border-neutral-white" />
-                    <span className="text-sm text-neutral-gray">
-                      {order.escrowStatus === "DISPUTED"
-                        ? t("Waiting for the claim to be decided", "Menunggu putusan klaim")
-                        : deadline
-                        ? t(`Auto-release at ${formatDateTime(deadline)}`, `Cair otomatis pada ${formatDateTime(deadline)}`)
-                        : t(`Waiting for the event, then ${win.en}`, `Menunggu acara, lalu ${win.id}`)}
+              )}
+              {order.dispute && (
+                <li className="pl-4 relative">
+                  <span className="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-secondary-orange-dark border-2 border-neutral-white" />
+                  <span className="text-sm text-neutral-black">{t("Claim filed with evidence", "Klaim diajukan dengan bukti")}</span>
+                  <span className="block text-xs text-neutral-gray">{formatDateTime(order.dispute.openedAtISO)}</span>
+                </li>
+              )}
+              {order.escrowStatus === "RELEASED" || order.escrowStatus === "REFUNDED" ? (
+                <li className="pl-4 relative">
+                  <span className={`absolute -left-[7px] top-1 w-3 h-3 rounded-full border-2 border-neutral-white ${order.escrowStatus === "RELEASED" ? "bg-secondary-green-dark" : "bg-neutral-gray"}`} />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm text-neutral-black">
+                      {order.escrowStatus === "RELEASED"
+                        ? order.autoReleased
+                          ? t("Auto-released to seller", "Cair otomatis ke penjual")
+                          : t("Released to seller by verdict", "Cair ke penjual lewat putusan")
+                        : t("Refunded to buyer", "Dikembalikan ke pembeli")}
                     </span>
-                  </li>
-                )}
-              </ol>
-            </div>
-          )}
+                  </div>
+                </li>
+              ) : (
+                <li className="pl-4 relative">
+                  <span className="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-neutral-light-gray-1 border-2 border-neutral-white" />
+                  <span className="text-sm text-neutral-gray">
+                    {order.escrowStatus === "DISPUTED"
+                      ? t("Waiting for the claim to be decided", "Menunggu putusan klaim")
+                      : deadline
+                      ? t(`Auto-release at ${formatDateTime(deadline)}`, `Cair otomatis pada ${formatDateTime(deadline)}`)
+                      : t(`Waiting for the event, then ${win.en}`, `Menunggu acara, lalu ${win.id}`)}
+                  </span>
+                </li>
+              )}
+            </ol>
+          </div>
 
           {/* A claim is possible from purchase onwards, because a seller can fail
               you long before the gate does. What differs is the proof it needs. */}
@@ -800,36 +543,15 @@ export default function OrderDetailPage() {
             </button>
           ))}
 
-          {/* On chain there is no clock to bend: the contract's own window decides. */}
-          {onchain && order.escrowStatus === "LOCKED" && (
-            <div className="mt-5 rounded-2xl border-2 border-dashed border-neutral-light-gray-1 p-4">
-              <div className="text-xs font-semibold text-neutral-gray flex items-center gap-1.5 mb-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-secondary-green-dark" /> {onchain.chainId === 42161 ? t("Real escrow on Arbitrum One", "Escrow sungguhan di Arbitrum One") : t("Real escrow on Arbitrum Sepolia", "Escrow sungguhan di Arbitrum Sepolia")}
-              </div>
-              <p className="text-xs text-neutral-gray mb-3">
-                {t(
-                  `No shortcuts here: the contract's clock decides. The payout goes out ${win.en} after the later of the show ending and the handover.`,
-                  `Tidak ada jalan pintas: jam kontrak yang menentukan. Dana cair ${win.id} setelah yang terakhir dari acara selesai dan serah terima.`
-                )}
-              </p>
-              {/* Sample orders only: an account's order is cancelled from the event, not from this page. */}
-              {canWrite && !account && (
-                <button onClick={cancelOnchain} className="w-full px-3 py-2 rounded-xl border border-neutral-light-gray-1 text-xs text-neutral-black hover:border-lummy-500 transition cursor-pointer">
-                  {t("Organiser cancels (refund on chain)", "Penyelenggara membatalkan (refund di chain)")}
-                </button>
-              )}
-            </div>
-          )}
-
           {/* Simulation controls, clearly separated from the product surface. Sample orders only:
               an account's order runs on the real schedule. */}
-          {order.escrowStatus === "LOCKED" && !onchain && !account && (
+          {order.escrowStatus === "LOCKED" && !account && (
             <div className="mt-5 rounded-2xl border-2 border-dashed border-neutral-light-gray-1 p-4">
               <div className="text-xs font-semibold text-neutral-gray flex items-center gap-1.5 mb-1">
                 <FlaskConical className="w-3.5 h-3.5 text-secondary-pink-dark" /> {t("Demo controls", "Kontrol demo")}
               </div>
               <p className="text-xs text-neutral-gray mb-3">
-                {t("Demo accounts only: on a real order, the show's schedule and the contract's clock move these.", "Khusus akun demo: di pesanan sungguhan, jadwal acara dan jam kontrak yang menggerakkan ini.")}
+                {t("Demo accounts only: on a real order, the show's schedule moves these.", "Khusus akun demo: di pesanan sungguhan, jadwal acara yang menggerakkan ini.")}
               </p>
               <div className="flex flex-col sm:flex-row gap-2">
                 {!order.eventEndedAtISO && (
@@ -902,11 +624,6 @@ export default function OrderDetailPage() {
                     <div className="text-xs text-neutral-gray">
                       {order.docsAccessed?.ticketAtISO
                         ? t(`Downloaded ${formatDateTime(order.docsAccessed.ticketAtISO)}`, `Diunduh ${formatDateTime(order.docsAccessed.ticketAtISO)}`)
-                        : !FEATURES.payouts && onchain?.chainId === 42161
-                        ? t(
-                            "Beta: you get a stand-in with this order's details and no barcode, not the seller's ticket.",
-                            "Beta: yang kamu dapat file pengganti berisi data pesanan ini tanpa barcode, bukan tiket penjual."
-                          )
                         : !FEATURES.payouts
                         ? t(
                             "The payment was simulated, so you get a stand-in with this order's details and no barcode, not the seller's ticket.",
@@ -939,9 +656,9 @@ export default function OrderDetailPage() {
                 </div>
               </div>
             )}
-            {/* An Indonesian letter has no place at a show abroad, nor on an order that was refunded, nor
-                at a show whose tickets pass freely (transfer policy "open"), where it only worried buyers. */}
-            {order.currency !== "USDC" && order.escrowStatus !== "REFUNDED" && listedEvent?.transferPolicy !== "open" && (
+            {/* No letter on an order that was refunded, nor at a show whose tickets pass freely (transfer
+                policy "open"), where it only worried buyers. */}
+            {order.escrowStatus !== "REFUNDED" && listedEvent?.transferPolicy !== "open" && (
               <button onClick={() => { setShowKuasa(true); openDoc("letter"); }} className="w-full flex items-center gap-3 p-3 rounded-2xl border border-neutral-light-gray-1 hover:border-lummy-500 transition cursor-pointer text-left">
                 <span className="w-10 h-10 rounded-xl bg-secondary-blue-soft text-lummy-500 grid place-items-center shrink-0"><FileText className="w-5 h-5" /></span>
                 <div>
@@ -1425,7 +1142,7 @@ export default function OrderDetailPage() {
         <div className="flex flex-col items-center gap-3 py-4">
           <Loader2 className="w-8 h-8 text-lummy-500 animate-spin" />
           <p className="font-semibold text-neutral-black">
-            {onchain ? t("Sending transaction...", "Mengirim transaksi...") : t("Updating your order...", "Memperbarui pesanan...")}
+            {t("Updating your order...", "Memperbarui pesanan...")}
           </p>
           <p className="text-sm text-neutral-gray">{t("One moment.", "Sebentar.")}</p>
         </div>

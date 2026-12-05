@@ -1,16 +1,15 @@
 import { readFileSync } from "node:fs";
-import { DEMO_SIGN_IN, expect, isBuyable, listingWhere, persona, rupiah, showWhere, test } from "./support";
+import { cheapestSingle, expect, isBuyable, listingWhere, persona, showWhere, test } from "./support";
 
 // Shows and listings by what they are, not by id: every show is real and passes on its own date.
-const LATE_SHOW = showWhere("a rupiah show with listings", (e, ls) => rupiah(e) && ls.length > 0 && e.transferPolicy !== "no_resale");
+const LATE_SHOW = showWhere("a show with listings", (e, ls) => ls.length > 0 && e.transferPolicy !== "no_resale");
 // Not on a show whose gate checks the ID card: there Pay waits for a tick (needsNameAcknowledgement),
 // which ID_MATCH covers. As shows pass the pick moves on, and on 9 Nov 2026 it landed on one.
-const PAIR = listingWhere("a rupiah listing of two", (l, e) => rupiah(e) && isBuyable(l) && l.quantity >= 2 && e.transferPolicy !== "id_match");
-const OPEN_SHOW = showWhere("a rupiah show with no name rule", (e, ls) => rupiah(e) && !e.transferPolicy && ls.some(isBuyable));
-const USDC_SHOW = showWhere("a USDC show with tickets on sale", (e, ls) => e.currency === "USDC" && ls.some(isBuyable));
-const USDC_DEAR = listingWhere("a USDC listing above a faucet's 20 test USDC", (l, e) => e.currency === "USDC" && isBuyable(l) && l.askPrice > 20_000_000);
+const PAIR = listingWhere("a listing of two", (l, e) => isBuyable(l) && l.quantity >= 2 && e.transferPolicy !== "id_match");
+const OPEN_SHOW = showWhere("a show with no name rule", (e, ls) => !e.transferPolicy && ls.some(isBuyable));
+const SINGLE = cheapestSingle();
 const HELD = listingWhere("held for a check", (l) => !isBuyable(l) && !l.ai.barcodeDuplicate);
-const ID_MATCH = listingWhere("on an ID-match show", (l, e) => rupiah(e) && e.transferPolicy === "id_match" && isBuyable(l));
+const ID_MATCH = listingWhere("on an ID-match show", (l, e) => e.transferPolicy === "id_match" && isBuyable(l));
 
 // Every beat of the demo script (docs/06-demo-script.md), in English on a laptop the way it is
 // presented. Run it before recording: a script that has not been walked through the real app is a
@@ -67,7 +66,7 @@ test.describe("demo script", { tag: "@smoke" }, () => {
     await expect(page.getByRole("button", { name: /Submit for review/ })).toBeVisible();
   });
 
-  test("1:00 to 1:10 checkout creates the order, with the letter and the on-chain panel", async ({ page }) => {
+  test("1:00 to 1:10 checkout creates the order, with the letter", async ({ page }) => {
     await persona(page, "buyer");
     await page.goto(`/checkout?listing=${PAIR.id}&qty=2`);
     await page.getByRole("button", { name: /^Pay / }).click();
@@ -82,11 +81,6 @@ test.describe("demo script", { tag: "@smoke" }, () => {
     expect(draft.suggestedFilename()).toMatch(/^draf-surat-kuasa-or-.+\.pdf$/);
     expect(readFileSync(await draft.path()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
     await page.keyboard.press("Escape");
-    // A sample order opens this section by itself; a chain-mode order needs the click.
-    const verify = page.getByText("Verify it yourself on-chain");
-    if (await verify.isVisible()) await verify.click();
-    // A sample order says so and links the live contract; a chain-mode order lists its transactions.
-    await expect(page.getByText("This is a sample order").or(page.getByText("Escrow contract")).first()).toBeVisible();
   });
 
   test("1:20 to 2:22 a claim, from the countdown to the verdict", async ({ page }) => {
@@ -162,25 +156,11 @@ test.describe("demo script", { tag: "@smoke" }, () => {
   });
 
   test("a show opens on the ticket count of its cheapest listing, so the From price is in the list", async ({ page }) => {
-    // 9.50 USDC is one ticket; a fixed default of 2 hid it while the sidebar said "From 9.50 USDC".
-    // No listing is named: on lummy.id the first 9.50 USDC sample was bought in a real-wallet test.
-    await page.goto(`/events/${USDC_SHOW.id}`);
+    // A fixed default of 2 once hid a single ticket while the sidebar quoted its price.
+    await page.goto(`/events/${SINGLE.show.id}`);
     await expect(page.getByRole("group", { name: "Number of tickets" }).getByRole("button", { name: "1", exact: true })).toHaveAttribute("aria-pressed", "true");
     const from = (await page.getByText("From", { exact: true }).first().locator("xpath=following-sibling::div[1]").innerText()).trim();
     await expect(page.locator("[data-listing]").filter({ hasText: from }).first()).toBeVisible();
-  });
-
-  test("a USDC checkout says before and at the till that a demo account cannot pay", async ({ page }) => {
-    await page.goto(`/events/${USDC_DEAR.eventId}`);
-    await expect(page.locator("[data-usdc-needs]")).toContainText("browser wallet");
-    // The full pass: dearer than a faucet's test USDC, so a visitor's purchase does not take it off sale.
-    await page.goto(`/checkout?listing=${USDC_DEAR.id}&qty=1`);
-    await expect(page).toHaveURL(/\/login/);
-    await expect(page.locator("[data-login-usdc]")).toContainText("paid in USDC");
-    await page.getByRole("button", { name: DEMO_SIGN_IN }).click();
-    await expect(page).toHaveURL(new RegExp(`/checkout\\?listing=${USDC_DEAR.id}`));
-    await expect(page.locator("[data-usdc-needs-account]")).toContainText("cannot pay in USDC");
-    await expect(page.getByRole("button", { name: /^Pay / })).toBeDisabled();
   });
 
   test("a listing held for a check says when it can be bought", async ({ page }) => {

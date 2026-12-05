@@ -48,8 +48,6 @@ const sql = [
       image_credit: e.imageCredit ?? null,
       featured: !!e.featured,
       transfer_policy: e.transferPolicy ?? null,
-      country: e.country ?? "ID",
-      currency: e.currency ?? "IDR",
       cap_pct: e.capPct ?? 150,
     }))
   ),

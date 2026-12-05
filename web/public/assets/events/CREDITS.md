@@ -35,22 +35,6 @@ All photos come from Wikimedia Commons under the licence named for each file. Ea
 - Source: https://commons.wikimedia.org/wiki/File:2022_Gershwin_Prize_for_Popular_Song_(51930552139).jpg
 - Changes: cropped to 16:9 and resized
 
-## ev-devcon-8.jpg
-
-- Photo: 2023-0329-nmacc-night (Nita Mukesh Ambani Cultural Centre at night, Jio World Centre, Mumbai)
-- Author: Fuzheado
-- Licence: CC0 1.0 (Creative Commons Zero, Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/
-- Source: https://commons.wikimedia.org/wiki/File:2023-0329-nmacc-night.jpg
-- Changes: cropped to 16:9 and resized
-
-## ev-bbw-2026.jpg
-
-- Photo: ศูนย์การประชุมแห่งชาติสิริกิติ์ Queen Sirikit National Convention Center (15)
-- Author: กสิณธร ราชโอรส
-- Licence: CC BY-SA 4.0 (Creative Commons Attribution-ShareAlike 4.0 International), https://creativecommons.org/licenses/by-sa/4.0/
-- Source: https://commons.wikimedia.org/wiki/File:%E0%B8%A8%E0%B8%B9%E0%B8%99%E0%B8%A2%E0%B9%8C%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%8A%E0%B8%B8%E0%B8%A1%E0%B9%81%E0%B8%AB%E0%B9%88%E0%B8%87%E0%B8%8A%E0%B8%B2%E0%B8%95%E0%B8%B4%E0%B8%AA%E0%B8%B4%E0%B8%A3%E0%B8%B4%E0%B8%81%E0%B8%B4%E0%B8%95%E0%B8%B4%E0%B9%8C_Queen_Sirikit_National_Convention_Center_(15).jpg
-- Changes: cropped to 16:9 and resized
-
 ## ev-dwp-2026.jpg
 
 - Photo: Gambir Expo Jakarta Fair (Gambir Expo at JIExpo Kemayoran, Jakarta, during the Jakarta Fair; venue photo, not DWP itself)
@@ -78,14 +62,6 @@ All photos come from Wikimedia Commons under the licence named for each file. Ea
 ## Note
 
 The licences cover the photographs only. Some Commons pages (for example the Simple Plan and Boyz II Men files) add a personality-rights or publicity-rights notice for the people shown, so these photos illustrate the listed events and do not imply endorsement by the artists.
-
-## ev-sbw-2026.jpg
-
-- Photo: Singapore (SG), Marina Bay, Night View, 2019 (4682)
-- Author: Dietmar Rabich
-- Licence: CC BY-SA 4.0 (Creative Commons Attribution-ShareAlike 4.0 International), https://creativecommons.org/licenses/by-sa/4.0/
-- Source: https://commons.wikimedia.org/wiki/File:Singapore_(SG),_Marina_Bay,_Night_View_--_2019_--_4682.jpg
-- Changes: cropped to 16:9 and resized
 
 ## ev-nflying-jakarta.jpg
 

@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     found = r.data;
   }
   if (!found && PAYMENT_ID.test(reference)) {
-    // USDC holds carry pay- ids too; a webhook only ever speaks for a QRIS one.
+    // Old holds from the retired USDC rails carry pay- ids too; a webhook only ever speaks for a QRIS one.
     const r = await admin.from("payments").select("*").eq("provider", "xendit").eq("id", reference).maybeSingle();
     if (r.error) return NextResponse.json({ error: "database" }, { status: 500, headers: noStore });
     found = r.data;

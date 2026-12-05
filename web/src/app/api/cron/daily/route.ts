@@ -3,12 +3,10 @@
 //      nobody opens the order (lib/orders/settle.ts).
 //   2. Deletes files whose time is up: ticket PDFs a month after the show, claim photos a month
 //      after the decision, uploads never attached after a week (lib/retention.ts).
-//   3. Brings the public ledger up to date for QRIS orders whose last step did not reach the chain
-//      (lib/orders/ledger.ts).
-//   4. Reads QRIS holds closed in the last two days once more at Xendit, so money no webhook
+//   3. Reads QRIS holds closed in the last two days once more at Xendit, so money no webhook
 //      reported still becomes its order or a refund, and gives paid holds the order a failed write
 //      left them without (lib/payments/checkout.ts, recheckClosedHolds).
-// The steps run money first (4, then 1 and 3, then 2) under one deadline (RUN_MS).
+// The steps run money first (3, then 1, then 2) under one deadline (RUN_MS).
 // It can only do what the escrow rules and the retention rules already say, the same as the pages
 // asking, and what it finishes is not due the next time. Still, a stranger calling it over and over
 // would load the database, so only a call carrying CRON_SECRET (Vercel sends it as a bearer token
@@ -16,11 +14,8 @@
 // anyone, as it did until 2 Nov 2026 (production audit, M6). Counts only in the answer.
 import { NextResponse } from "next/server";
 import { fromCron } from "@/lib/cron-auth";
-import { syncLedgerDue } from "@/lib/orders/ledger";
 import { settleDue } from "@/lib/orders/settle";
 import { expireHolds, recheckClosedHolds, type RecheckReport } from "@/lib/payments/checkout";
-import { settleIntentLeftovers } from "@/lib/payments/intents";
-import { reconcileUsdcHolds, usdcRail } from "@/lib/payments/usdc";
 import { xenditConfig } from "@/lib/payments/xendit";
 import { purgeExpired } from "@/lib/retention-purge";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -48,7 +43,7 @@ export async function GET(req: Request) {
   if (!fromCron(req, secret)) return NextResponse.json({ error: "cuma Vercel Cron" }, { status: 401, headers: noStore });
   const admin = supabaseAdmin();
   if (!admin) return NextResponse.json({ error: "database belum tersambung di server ini" }, { status: 503, headers: noStore });
-  // Money first: holds and money Xendit reported, then payouts and the ledger, then files, which
+  // Money first: holds and money Xendit reported, then payouts, then files, which
   // can wait a day when a run is short of time.
   // QRIS holds nobody paid: the catalogue releases them too, this catches the quiet days.
   let holdsReleased: number | { error: string };
@@ -77,36 +72,6 @@ export async function GET(req: Request) {
   } catch (e) {
     settle = { error: (e as Error).message };
   }
-  // USDC submits cut off half way: money in the escrow without an order goes back to its wallet.
-  // Each takes chain calls of a few seconds, so it waits for a day with time to spare.
-  let usdcReconciled: number | { error: string } | "later" | null = null;
-  const op = usdcRail();
-  if (op) {
-    if (left(Infinity) < 15_000) usdcReconciled = "later";
-    else {
-      try {
-        usdcReconciled = await reconcileUsdcHolds(admin, op, 10);
-      } catch (e) {
-        usdcReconciled = { error: (e as Error).message };
-      }
-    }
-  }
-  // Money from NEAR Intents that reached a receiver with no order to go to: back to its refund address.
-  let intentsSwept: number | { error: string } | "later" = "later";
-  if (left(Infinity) >= 15_000) {
-    try {
-      intentsSwept = await settleIntentLeftovers(admin);
-    } catch (e) {
-      intentsSwept = { error: (e as Error).message };
-    }
-  }
-  // After the payouts above, so a release made just now reaches the chain in the same run.
-  let ledger: Awaited<ReturnType<typeof syncLedgerDue>> | { error: string };
-  try {
-    ledger = await syncLedgerDue(admin, left(10_000));
-  } catch (e) {
-    ledger = { error: (e as Error).message };
-  }
   const purge = await purgeExpired(admin, Date.now(), left(15_000));
   if (purge.errors.length) console.error("[cron/daily] files that could not be deleted:", purge.errors);
   // Attempt counts (lib/rate.ts) only ever matter for their last day; an account that comes back
@@ -122,7 +87,7 @@ export async function GET(req: Request) {
   // green with the trouble only in the body (money audit, 4 Nov 2026). Counts only, as before.
   const failedStep = (v: unknown) => !!v && typeof v === "object" && "error" in v;
   const attention =
-    [settle, holdsReleased, holdsRechecked, usdcReconciled, intentsSwept, ledger].some(failedStep) ||
+    [settle, holdsReleased, holdsRechecked].some(failedStep) ||
     (!failedStep(settle) && (settle as Awaited<ReturnType<typeof settleDue>>).failed > 0) ||
     (!!holdsRechecked && !failedStep(holdsRechecked) && ((holdsRechecked as RecheckReport).failed > 0 || (holdsRechecked as RecheckReport).lastChance > 0)) ||
     purge.errors.length > 0;
@@ -132,9 +97,6 @@ export async function GET(req: Request) {
       settle,
       holdsReleased,
       holdsRechecked,
-      usdcReconciled,
-      intentsSwept,
-      ledger,
       purge: { ticketFiles: purge.ticketFiles, evidenceFiles: purge.evidenceFiles, orphanUploads: purge.orphanUploads, errors: purge.errors.length, unfinished: purge.unfinished },
       attempts: attempts.error ? "failed" : "cleared",
     },

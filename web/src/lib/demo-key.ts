@@ -1,5 +1,5 @@
 // The presenter's demo key: the one gate in front of everything that acts for real on a public
-// deploy (testnet transactions, demo account sign-in). "open" on a dev machine without a key,
+// deploy (demo account sign-in and reset). "open" on a dev machine without a key,
 // "key" whenever LUMMY_DEMO_KEY is set, "off" in production without one.
 import { timingSafeEqual } from "crypto";
 

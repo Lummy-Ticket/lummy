@@ -1,48 +1,29 @@
 "use client";
 
 import type React from "react";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CONTACT_EMAIL } from "@/components/legal/LegalPage";
 import Image from "next/image";
 import toast from "react-hot-toast";
-import { ArrowLeft, Lock, ShieldCheck, Loader2, QrCode, Wallet } from "lucide-react";
+import { ArrowLeft, Lock, ShieldCheck, Loader2, QrCode } from "lucide-react";
 import { TransferPolicyNote } from "@/components/common/TransferPolicyNote";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/common/Modal";
 import {
-  getTier, isBuyable, isSaleClosed, platformFee, MATERAI, useOrders, useUser, DISPUTE_WINDOW_H, EVENT_DURATION_H, type OrderChain,
+  getTier, isBuyable, isSaleClosed, platformFee, MATERAI, useOrders, useUser, DISPUTE_WINDOW_H,
   needsNameAcknowledgement, resaleAllowed,
 } from "@/lib/mock";
 import { useCatalogue } from "@/lib/catalogue";
-import { chainCheckoutReady, demoPrefs, openChainOrder, useChainInfo } from "@/lib/chain/client";
-import { DEPLOYMENTS } from "@/lib/chain/deployments";
 import { OrderError, placeOrder } from "@/lib/orders/client";
-import { openIntentPayment, startPayment, useNearOptions, usePaymentsConfig, type PaymentView } from "@/lib/payments/client";
+import { startPayment, usePaymentsConfig, type PaymentView } from "@/lib/payments/client";
 import { QrisPanel, SampleQrisPanel } from "@/components/checkout/QrisPanel";
-import dynamic from "next/dynamic";
-import { USDC_FAUCET } from "@/lib/chain/format";
 import { useAccessGuard } from "@/lib/access";
 import { PageGate } from "@/components/layout/PageGate";
 import { useT, useFormatters } from "@/lib/i18n";
 import { TEST_MODE } from "@/components/layout/TestModeNotice";
-import { FEATURES } from "@/lib/features";
-
-// The wallet panel brings the chain client (viem) with it, which only a USDC show needs: QRIS
-// buyers no longer download it (UX audit, 4 Nov 2026).
-const UsdcPanel = dynamic(() => import("@/components/checkout/UsdcPanel").then((m) => m.UsdcPanel), { ssr: false });
-const IntentsPanel = dynamic(() => import("@/components/checkout/IntentsPanel").then((m) => m.IntentsPanel), { ssr: false });
-
-/**
- * Unix seconds when the show ends, which is when the contract starts the dispute window. The demo
- * switch pretends it already has, so the testnet window runs right away.
- */
-function showEndsAt(dateISO: string) {
-  if (demoPrefs.eventEnded()) return Math.floor(Date.now() / 1000);
-  return Math.floor((new Date(dateISO).getTime() + EVENT_DURATION_H * 3_600_000) / 1000);
-}
 
 function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
   return (
@@ -68,40 +49,12 @@ function CheckoutInner() {
   // persona keeps it in this browser, as before.
   const account = useUser((s) => !!s.user?.account);
   const user = useUser((s) => s.user);
-  // A show abroad priced in USDC is paid from the buyer's own wallet, whatever else is switched on
-  // (tasks/founder-house-usdc.md).
-  const usdc = event?.currency === "USDC";
-  const chainInfo = useChainInfo();
-  const onchain = chainCheckoutReady(chainInfo) && !usdc;
-  // The contract's own claim window, as read from it, or the one it was deployed with.
-  const testnetMinutes = Math.round((chainInfo?.disputeWindow ?? DEPLOYMENTS[421614]?.disputeWindow ?? 600) / 60);
-  // With QRIS switched on (docs/09 §6), an account pays through it. Chain mode keeps the testnet
-  // escrow, and a sample persona keeps its order in this browser.
-  const payments = usePaymentsConfig(account && !onchain);
-  const qris = account && !onchain && !!payments?.enabled && !usdc;
+  // With QRIS switched on (docs/09 §6), an account pays through it; without, its payment is simulated.
+  const payments = usePaymentsConfig(account);
+  const qris = account && !!payments?.enabled;
   const [payment, setPayment] = useState<PaymentView | null>(null);
   // A demo account walks the same QRIS step, with a demo code and the order kept in this browser.
   const [samplePay, setSamplePay] = useState(false);
-  const [usdcOpen, setUsdcOpen] = useState(false);
-  // Paying from any chain through NEAR Intents: real money, so only the team sees it for now (lib/near/team.ts).
-  const near = useNearOptions(usdc && account);
-  const [intentsOpen, setIntentsOpen] = useState(false);
-  const canPayIntents = usdc && account && !!near?.team && near.rail;
-  const PayButton = canPayIntents ? Button.Secondary : Button.Primary;
-  // A payment left open on that rail (the tab was closed after paying, say) is shown again by itself.
-  const openFor = canPayIntents ? listing?.id : undefined;
-  useEffect(() => {
-    if (!openFor) return;
-    let live = true;
-    void openIntentPayment(openFor)
-      .then((r) => {
-        if (live && r.open) setIntentsOpen(true);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [openFor]);
 
   const [processing, setProcessing] = useState(false);
   // Where the gate matches ID to the name, the buyer says they know before paying.
@@ -121,11 +74,10 @@ function CheckoutInner() {
   // splittable is bought whole: the server would refuse anything else.
   const qty = listing.splittable ? Math.min(listing.quantity, Math.max(1, Number(params.get("qty")) || 1)) : listing.quantity;
   const subtotal = listing.askPrice * qty;
-  // In USDC, while it runs on testnet, there is no fee and no stamp duty (the server agrees).
-  const fee = usdc ? 0 : platformFee(subtotal);
-  const materai = usdc ? 0 : MATERAI;
+  const fee = platformFee(subtotal);
+  const materai = MATERAI;
   const total = subtotal + fee + materai;
-  const money = (n: number) => formatMoney(n, event.currency);
+  const money = (n: number) => formatMoney(n);
   const mustConfirmName = needsNameAcknowledgement(event.transferPolicy);
   // QRIS takes at most this much per payment; the server refuses more as well.
   const overQris = qris && !!payments && total > payments.max;
@@ -133,13 +85,8 @@ function CheckoutInner() {
   const payAccount = async () => {
     setProcessing(true);
     try {
-      // The "show is over" switch lives under chain mode in the Dev Panel, so it only counts with it.
-      const { id } = await placeOrder({ listingId: listing.id, quantity: qty, chain: onchain, demoEnded: onchain && demoPrefs.eventEnded() });
-      toast.success(
-        onchain
-          ? t("Paid. Your money is locked in the escrow contract on Arbitrum.", "Pembayaran berhasil. Dana kamu dikunci di kontrak escrow di Arbitrum.")
-          : t("Order saved to your account. The payment was simulated; the rules are real.", "Pesanan tersimpan di akunmu. Pembayarannya simulasi, aturannya sungguhan.")
-      );
+      const { id } = await placeOrder({ listingId: listing.id, quantity: qty });
+      toast.success(t("Order saved to your account. The payment was simulated; the rules are real.", "Pesanan tersimpan di akunmu. Pembayarannya simulasi, aturannya sungguhan."));
       router.push(`/tickets/${id}`);
       // The catalogue lives in the root layout, which a client navigation keeps: fetch it again so
       // the seats just bought are no longer on sale when the buyer looks back.
@@ -167,29 +114,9 @@ function CheckoutInner() {
     }
   };
 
-  const pay = async () => {
-    if (usdc) return setUsdcOpen(true);
-    if (account) return qris ? payQris() : payAccount();
-    if (!onchain) return setSamplePay(true);
-    setProcessing(true);
-    let chain: OrderChain | undefined;
-    if (onchain && chainInfo?.escrow) {
-      const endsAt = showEndsAt(event.dateISO);
-      try {
-        const r = await openChainOrder(endsAt);
-        chain = { listingId: r.listingId, escrow: chainInfo.escrow, price: r.price, eventEndsAt: endsAt, txs: r.txs };
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        toast.error(`${t("Chain unavailable, saved as a sample order", "Chain tidak tersedia, pesanan disimpan sebagai contoh")}: ${msg}`);
-      }
-    }
-    const id = buy(listing, event, tier, qty, user?.id ?? "u-buyer", chain);
-    toast.success(
-      chain
-        ? t("Paid. Your money is locked in the escrow contract on Arbitrum.", "Pembayaran berhasil. Dana kamu dikunci di kontrak escrow di Arbitrum.")
-        : t("Paid. Your money is now held.", "Pembayaran berhasil. Dana kamu sekarang ditahan.")
-    );
-    router.push(`/tickets/${id}`);
+  const pay = () => {
+    if (account) return void (qris ? payQris() : payAccount());
+    setSamplePay(true);
   };
 
   if (!ready) return <PageGate />;
@@ -218,34 +145,23 @@ function CheckoutInner() {
                 <Badge.Base className="bg-secondary-cream-soft text-secondary-brown-dark text-xs">{qty === 1 ? t("1 ticket", "1 tiket") : t(`${qty} tickets`, `${qty} tiket`)}</Badge.Base>
                 <span className="text-xs text-neutral-gray">{t("Seller", "Penjual")} {listing.sellerName}</span>
               </div>
-              {FEATURES.showcase && listing.teeVerifyUrl && (
-                <a data-checkout-tee href={listing.teeVerifyUrl} target="_blank" rel="noreferrer" className="mt-2 text-xs text-primary-navy font-medium inline-flex w-fit">
-                  {t("Ticket read by AI in NEAR AI's TEE: check the receipt", "Tiket dibaca AI di TEE NEAR AI: cek buktinya")}
-                </a>
-              )}
             </div>
           </div>
 
           {/* Said once: where the buyer must tick the name rule, the tick box says it, with the way out (UX review, 2 Dec 2026). */}
-          {!usdc && !mustConfirmName && <TransferPolicyNote policy={event.transferPolicy} audience="buyer" />}
+          {!mustConfirmName && <TransferPolicyNote policy={event.transferPolicy} audience="buyer" />}
 
-          {/* Payment. A show in Indonesia has one rail, QRIS, which covers e-wallets and bank apps
-              alike; a show abroad priced in USDC is paid from the buyer's own wallet. */}
+          {/* Payment: one rail, QRIS, which covers e-wallets and bank apps alike. */}
           <div className="bg-neutral-white rounded-2xl border border-neutral-light-gray-1 p-4">
             <h2 className="font-semibold text-lg text-neutral-black mb-3">{t("Payment", "Pembayaran")}</h2>
-            <div data-pay-rail={usdc ? "usdc" : "qris"} className="flex items-center gap-3 p-3 rounded-xl border-2 border-primary-navy bg-secondary-blue-light">
+            <div data-pay-rail="qris" className="flex items-center gap-3 p-3 rounded-xl border-2 border-primary-navy bg-secondary-blue-light">
               <span className="w-10 h-10 rounded-lg bg-neutral-white text-primary-navy grid place-items-center shrink-0 border border-lummy-500">
-                {usdc ? <Wallet className="w-5 h-5" /> : <QrCode className="w-5 h-5" />}
+                <QrCode className="w-5 h-5" />
               </span>
               <div className="min-w-0">
-                <div className="font-medium text-sm text-neutral-black">{usdc ? t("USDC from your wallet", "USDC dari wallet-mu") : "QRIS"}</div>
+                <div className="font-medium text-sm text-neutral-black">QRIS</div>
                 <div className="text-xs text-neutral-gray">
-                  {usdc
-                    ? t(
-                        "MetaMask, Rabby or another browser wallet. Two signatures, no gas: Lummy pays it.",
-                        "MetaMask, Rabby, atau wallet browser lain. Dua tanda tangan, tanpa gas: Lummy yang membayar."
-                      )
-                    : t("Scan with GoPay, OVO, DANA, ShopeePay or any bank app", "Scan pakai GoPay, OVO, DANA, ShopeePay, atau aplikasi bank")}
+                  {t("Scan with GoPay, OVO, DANA, ShopeePay or any bank app", "Scan pakai GoPay, OVO, DANA, ShopeePay, atau aplikasi bank")}
                 </div>
               </div>
             </div>
@@ -253,16 +169,12 @@ function CheckoutInner() {
 
           <div data-escrow-window className="flex items-start gap-3 text-sm text-neutral-gray bg-secondary-blue-extra rounded-2xl p-4">
             <Lock className="w-4 h-4 text-lummy-500 shrink-0 mt-0.5" />
-            {/* The testnet escrow keeps a short window on purpose, so a demo runs to the end; production has the full one. */}
-            <span>{usdc || onchain
-              ? t(
-                  `Your payment waits in the escrow contract until the claim window after the show closes: ${testnetMinutes} minutes on this testnet demo, ${DISPUTE_WINDOW_H} hours in production. Turned away at the gate? File a claim with a photo from there and the Lummy team decides.`,
-                  `Pembayaranmu ditahan kontrak escrow sampai masa klaim setelah acara selesai: ${testnetMinutes} menit di demo testnet ini, ${DISPUTE_WINDOW_H} jam di produksi. Ditolak di gate? Ajukan klaim dengan foto dari sana, lalu tim Lummy yang memutuskan.`
-                )
-              : t(
-                  `Your payment waits in escrow until ${DISPUTE_WINDOW_H} hours after the show. Turned away at the gate? File a claim with a photo from there and the Lummy team decides.`,
-                  `Pembayaranmu ditahan sampai ${DISPUTE_WINDOW_H} jam setelah acara. Ditolak di gate? Ajukan klaim dengan foto dari sana, lalu tim Lummy yang memutuskan.`
-                )}</span>
+            <span>
+              {t(
+                `Your payment waits in escrow until ${DISPUTE_WINDOW_H} hours after the show. Turned away at the gate? File a claim with a photo from there and the Lummy team decides.`,
+                `Pembayaranmu ditahan sampai ${DISPUTE_WINDOW_H} jam setelah acara. Ditolak di gate? Ajukan klaim dengan foto dari sana, lalu tim Lummy yang memutuskan.`
+              )}
+            </span>
           </div>
         </div>
 
@@ -271,11 +183,7 @@ function CheckoutInner() {
           <h2 className="font-semibold text-lg text-neutral-black">{t("Summary", "Rincian")}</h2>
           <div className="flex flex-col gap-2">
             <Row label={qty > 1 ? t(`Tickets (${qty} × ${money(listing.askPrice)})`, `Tiket (${qty} × ${money(listing.askPrice)})`) : t("Ticket price", "Harga tiket")} value={money(subtotal)} />
-            {usdc ? (
-              <Row label={t("Service fee (none on testnet)", "Biaya layanan (tidak ada selama testnet)")} value={money(0)} />
-            ) : (
-              <Row label={t("Service fee (5%, min. Rp25,000)", "Biaya layanan (5%, min. Rp25.000)")} value={money(fee)} />
-            )}
+            <Row label={t("Service fee (5%, min. Rp25,000)", "Biaya layanan (5%, min. Rp25.000)")} value={money(fee)} />
             {materai > 0 && <Row label={t("e-stamp + e-signature fee", "e-Meterai + biaya TTE")} value={money(materai)} />}
             <div className="border-t border-dashed border-neutral-light-gray-1 my-1" />
             <Row label={t("Total", "Total")} value={money(total)} bold />
@@ -296,46 +204,15 @@ function CheckoutInner() {
               </span>
             </label>
           )}
-          {/* A demo account cannot pay in USDC, and a greyed-out button alone does not say why (QA, 24 Oct). */}
-          {usdc && !account && (
-            <div data-usdc-needs-account className="rounded-2xl border-2 border-secondary-orange-dark bg-secondary-orange-soft p-3 text-neutral-black">
-              <p className="text-sm font-semibold">{t("USDC needs your own account and wallet", "USDC butuh akun dan wallet-mu sendiri")}</p>
-              <p className="text-xs mt-1">
-                {t(
-                  "Sign in with your email and use a browser wallet such as MetaMask. A demo account can look around but cannot pay in USDC.",
-                  "Masuk dengan email-mu dan pakai wallet di browser seperti MetaMask. Akun demo bisa melihat-lihat, tapi tidak bisa membayar dengan USDC."
-                )}
-              </p>
-              <Link
-                href={`/login?next=${encodeURIComponent(`/checkout?listing=${listing.id}&qty=${qty}`)}`}
-                className="inline-block mt-2 text-sm font-semibold text-primary-navy underline underline-offset-2"
-              >
-                {t("Sign in with email", "Masuk dengan email")}
-              </Link>
-            </div>
-          )}
-          {/* The team's real payment leads; the test-USDC button below it says what it is. In the team's run
-              of 12 Nov 2026 the buyer pressed "Pay 9.50 USDC" first, which was the testnet one. */}
-          {canPayIntents && (
-            <Button.Primary data-intents-open wrapperClass="w-full" className="w-full" disabled={mustConfirmName && !nameRiskOk} onClick={() => setIntentsOpen(true)}>
-              {t("Pay from any chain (NEAR Intents)", "Bayar dari chain mana pun (NEAR Intents)")}
-            </Button.Primary>
-          )}
-          <PayButton
+          <Button.Primary
             data-pay
             wrapperClass="w-full"
             className="w-full"
-            disabled={(mustConfirmName && !nameRiskOk) || (account && !onchain && !payments) || overQris || (usdc && (!account || !payments?.usdc))}
+            disabled={(mustConfirmName && !nameRiskOk) || (account && !payments) || overQris}
             onClick={pay}
           >
-            {canPayIntents ? (
-              t("Or pay with test USDC (testnet)", "Atau bayar dengan USDC uji (testnet)")
-            ) : (
-              <>
-                {t("Pay", "Bayar")} {money(total)}
-              </>
-            )}
-          </PayButton>
+            {t("Pay", "Bayar")} {money(total)}
+          </Button.Primary>
           {overQris && (
             <p data-qris-over className="text-xs text-secondary-pink-dark text-center">
               {t(
@@ -347,33 +224,7 @@ function CheckoutInner() {
           <p className="flex items-center gap-1.5 text-xs text-secondary-green-dark justify-center">
             <ShieldCheck className="w-3.5 h-3.5" /> {t("Your money is held until the show is over", "Uangmu ditahan sampai acara selesai")}
           </p>
-          {usdc ? (
-            // A demo account is told above the greyed-out button instead.
-            account && (
-            <p data-usdc-note className="text-[11px] text-neutral-gray text-center -mt-2">
-              {payments && !payments.usdc ? (
-                t("USDC payment is switched off right now.", "Pembayaran USDC sedang dimatikan.")
-              ) : (
-                <>
-                  {canPayIntents
-                    ? t(
-                        "Pay from any chain moves real USDC into the escrow on Arbitrum One. Test USDC is on Arbitrum Sepolia and is not real money. No test USDC yet? ",
-                        "Bayar dari chain mana pun memindahkan USDC sungguhan ke escrow di Arbitrum One. USDC uji ada di Arbitrum Sepolia dan bukan uang sungguhan. Belum punya? "
-                      )
-                    : t("Testnet: test USDC on Arbitrum Sepolia, not real money. No test USDC yet? ", "Testnet: USDC uji di Arbitrum Sepolia, bukan uang sungguhan. Belum punya? ")}
-                  <a href={USDC_FAUCET} target="_blank" rel="noreferrer" className="text-primary-navy font-medium">{t("Circle's faucet", "Faucet Circle")}</a>
-                </>
-              )}
-            </p>
-            )
-          ) : onchain ? (
-            <p className="text-[11px] text-neutral-gray text-center -mt-2">
-              {t(
-                `Chain mode: a real escrow on Arbitrum Sepolia, ${chainInfo?.priceUsdc ?? "1"} test USDC standing in for the rupiah.`,
-                `Mode chain: escrow sungguhan di Arbitrum Sepolia, ${chainInfo?.priceUsdc ?? "1"} USDC testnet mewakili rupiahnya.`
-              )}
-            </p>
-          ) : qris ? (
+          {qris ? (
             <p data-qris-note className="text-[11px] text-neutral-gray text-center -mt-2">
               {payments?.testMode
                 ? t(
@@ -412,57 +263,9 @@ function CheckoutInner() {
           <Loader2 className="w-8 h-8 text-lummy-500 animate-spin" />
           <p className="font-semibold text-neutral-black">{t("Processing payment...", "Memproses pembayaran...")}</p>
           <p className="text-sm text-neutral-gray text-center">
-            {onchain
-              ? t("Locking your money in the escrow contract: listing, payment, handover.", "Mengunci dana di kontrak escrow: listing, pembayaran, serah terima.")
-              : qris
-              ? t("Holding your seats and creating the QRIS code.", "Menahan kursimu dan membuat kode QRIS.")
-              : account
-              ? t("Saving your order.", "Menyimpan pesananmu.")
-              : t("Holding your money.", "Menahan dana kamu.")}
+            {qris ? t("Holding your seats and creating the QRIS code.", "Menahan kursimu dan membuat kode QRIS.") : t("Saving your order.", "Menyimpan pesananmu.")}
           </p>
         </div>
-      </Modal>
-
-      {/* Paying from any chain: the same rule, only its own buttons close it. */}
-      <Modal open={intentsOpen} onClose={() => {}} className="max-w-md" label={t("Pay from any chain", "Bayar dari chain mana pun")}>
-        {intentsOpen && near && (
-          <IntentsPanel
-            options={near}
-            listingId={listing.id}
-            quantity={qty}
-            total={total}
-            onPaid={(orderId) => {
-              toast.success(t("Paid. Your money is locked in the escrow on Arbitrum One.", "Pembayaran berhasil. Uangmu dikunci di escrow di Arbitrum One."));
-              router.push(`/tickets/${orderId}`);
-              router.refresh();
-            }}
-            onClose={() => {
-              setIntentsOpen(false);
-              router.refresh();
-            }}
-          />
-        )}
-      </Modal>
-
-      {/* Paying in USDC: the wallet signs, the server locks the money. Like QRIS, only its own
-          buttons close it, since the seats may be held. */}
-      <Modal open={usdcOpen} onClose={() => {}} className="max-w-md" label={t("Pay with USDC", "Bayar dengan USDC")}>
-        {usdcOpen && (
-          <UsdcPanel
-            listingId={listing.id}
-            quantity={qty}
-            total={total}
-            onPaid={(orderId) => {
-              toast.success(t("Paid. Your USDC is locked in the escrow on Arbitrum.", "Pembayaran berhasil. USDC-mu dikunci di escrow di Arbitrum."));
-              router.push(`/tickets/${orderId}`);
-              router.refresh();
-            }}
-            onClose={() => {
-              setUsdcOpen(false);
-              router.refresh();
-            }}
-          />
-        )}
       </Modal>
 
       <Modal open={samplePay} onClose={() => {}} className="max-w-md" label={t("Pay with QRIS", "Bayar dengan QRIS")}>

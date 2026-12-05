@@ -376,7 +376,7 @@ async function main() {
   // --- The research step for show requests (lib/events/research.ts, tasks 12.1), fetch stubbed
   const REQUEST: RequestForResearch = {
     title: "Westlife 25: The Anniversary World Tour", startsAt: "2027-01-23T12:00:00Z", venue: "Stadion Utama GBK", city: "Jakarta",
-    country: "ID", currency: "IDR", organizerRef: "https://westlifestadiumshowjkt.com/", pdfTier: "CAT 3", printedPrice: 1_850_000,
+    organizerRef: "https://westlifestadiumshowjkt.com/", pdfTier: "CAT 3", printedPrice: 1_850_000,
   };
   const FOUND = {
     official_url: "https://westlifestadiumshowjkt.com/", matches_request: true,

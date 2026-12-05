@@ -3,35 +3,17 @@
 // the server accepts. The request carries only hints for staff (what the seller read or typed); the
 // ticket itself is checked when the seller lists it, after the show is approved, so no trust signal
 // ever comes from the browser (supabase/migrations rls, event_requests).
-import type { Category, Currency, TransferPolicy } from "@/lib/mock/types";
+import type { Category, TransferPolicy } from "@/lib/mock/types";
 import type { EventRequest } from "@/lib/mock/useEventRequests";
 import type { Research } from "./research";
 
 export const REQUEST_CATEGORIES: Category[] = ["Music", "Sports", "Theater", "Arts", "Technology", "Education", "Food", "Movies"];
 
 /**
- * Where a show can be: Indonesia pays in rupiah (QRIS), a show abroad in test USDC (docs/04). The
- * seller types the start in local time, read with the main city's offset (Jakarta for Indonesia,
- * Sydney's summer time for Australia); staff correct the hour on approval if it differs.
+ * The ISO start of a show from the date and local time a seller typed, read in Jakarta time; staff
+ * correct the hour on approval for a show in WITA or WIT.
  */
-export const REQUEST_COUNTRIES: { code: string; en: string; id: string; utc: string }[] = [
-  { code: "ID", en: "Indonesia", id: "Indonesia", utc: "+07:00" },
-  { code: "SG", en: "Singapore", id: "Singapura", utc: "+08:00" },
-  { code: "MY", en: "Malaysia", id: "Malaysia", utc: "+08:00" },
-  { code: "TH", en: "Thailand", id: "Thailand", utc: "+07:00" },
-  { code: "PH", en: "Philippines", id: "Filipina", utc: "+08:00" },
-  { code: "JP", en: "Japan", id: "Jepang", utc: "+09:00" },
-  { code: "KR", en: "South Korea", id: "Korea Selatan", utc: "+09:00" },
-  { code: "IN", en: "India", id: "India", utc: "+05:30" },
-  { code: "AE", en: "United Arab Emirates", id: "Uni Emirat Arab", utc: "+04:00" },
-  { code: "AU", en: "Australia", id: "Australia", utc: "+11:00" },
-];
-
-/** The ISO start of a show from the date and local time a seller typed. */
-export const localStart = (date: string, time: string, country: string) =>
-  date ? `${date}T${time || "19:00"}:00${REQUEST_COUNTRIES.find((c) => c.code === country)?.utc ?? "+07:00"}` : "";
-
-export const currencyOf = (country: string): Currency => (country === "ID" ? "IDR" : "USDC");
+export const localStart = (date: string, time: string) => (date ? `${date}T${time || "19:00"}:00+07:00` : "");
 
 /** At most this many requests waiting per seller, so one account cannot flood the queue. */
 export const MAX_PENDING_PER_SELLER = 3;
@@ -43,10 +25,9 @@ export interface RequestInput {
   startsAt: string;
   venue: string;
   city: string;
-  country: string;
   category: Category;
   organizerRef: string;
-  /** The category on the seller's own ticket and its printed price, in rupiah or US dollars. */
+  /** The category on the seller's own ticket and its printed price, in rupiah. */
   pdfTier: string;
   printedPrice: number | null;
   note: string;
@@ -80,8 +61,6 @@ export function checkRequest(body: Record<string, unknown>, now: number = Date.n
   const venue = text(body.venue, 80);
   const city = text(body.city, 60);
   if (venue.length < 2 || city.length < 2) return bad("Give the venue and the city.", "Isi tempat dan kotanya.");
-  const country = text(body.country, 2).toUpperCase();
-  if (!REQUEST_COUNTRIES.some((c) => c.code === country)) return bad("Pick the country.", "Pilih negaranya.");
   const category = REQUEST_CATEGORIES.find((c) => c === body.category);
   if (!category) return bad("Pick a category.", "Pilih kategorinya.");
   const organizerRef = officialUrl(typeof body.organizerRef === "string" ? body.organizerRef : "");
@@ -95,19 +74,18 @@ export function checkRequest(body: Record<string, unknown>, now: number = Date.n
   const priceRaw = typeof body.printedPrice === "number" ? body.printedPrice : body.printedPrice === null || body.printedPrice === "" || body.printedPrice === undefined ? null : Number(body.printedPrice);
   if (priceRaw !== null && (!Number.isFinite(priceRaw) || priceRaw <= 0 || priceRaw > 1e9)) return bad("The printed price is not a price.", "Harga tercetaknya bukan harga yang valid.");
   const note = text(body.note, 500);
-  return { ok: true, value: { title, startsAt: new Date(start).toISOString(), venue, city, country, category, organizerRef, pdfTier, printedPrice: priceRaw, note } };
+  return { ok: true, value: { title, startsAt: new Date(start).toISOString(), venue, city, category, organizerRef, pdfTier, printedPrice: priceRaw, note } };
 }
 
-/** The seller's category with its printed price, in the show's own unit (rupiah, or micro-USDC). */
+/** The seller's category with its printed price, in rupiah. */
 export function faceValuesOf(input: RequestInput): { tier: string; value: number }[] {
   if (!input.pdfTier || !input.printedPrice) return [];
-  const value = currencyOf(input.country) === "USDC" ? Math.round(input.printedPrice * 1_000_000) : Math.round(input.printedPrice);
-  return [{ tier: input.pdfTier, value }];
+  return [{ tier: input.pdfTier, value: Math.round(input.printedPrice) }];
 }
 
 export interface ApprovalTier {
   name: string;
-  /** In the show's display unit: rupiah, or US dollars for a show paid in USDC. */
+  /** In rupiah. */
   faceValue: number;
 }
 
@@ -149,8 +127,6 @@ export interface RequestRow {
   starts_at: string;
   venue: string;
   city: string;
-  country: string;
-  currency: string;
   category: string;
   face_values: unknown;
   pdf_tier: string;
@@ -168,7 +144,7 @@ export interface RequestRow {
 }
 
 export const REQUEST_SELECT =
-  "id, submitter_name, title, starts_at, venue, city, country, currency, category, face_values, pdf_tier, organizer_ref, note, forgery_score, pdf_suspicious, ticket_checked, status, review_note, created_at, event_id, research, researched_at";
+  "id, submitter_name, title, starts_at, venue, city, category, face_values, pdf_tier, organizer_ref, note, forgery_score, pdf_suspicious, ticket_checked, status, review_note, created_at, event_id, research, researched_at";
 
 /** Staff may lower a new show's price ceiling when its terms cap resale (events.cap_pct): 100 to 150. */
 export const capPctOf = (v: unknown): number | null => {
@@ -187,8 +163,6 @@ export function requestFromRow(r: RequestRow): EventRequest {
     dateISO: r.starts_at,
     venue: r.venue,
     city: r.city,
-    country: r.country,
-    currency: r.currency === "USDC" ? "USDC" : "IDR",
     category: (REQUEST_CATEGORIES.find((c) => c === r.category) ?? "Music") as Category,
     faceValues,
     pdfTier: r.pdf_tier,

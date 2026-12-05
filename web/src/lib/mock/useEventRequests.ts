@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Category, Currency } from "./types";
+import type { Category } from "./types";
 import type { Research } from "@/lib/events/research";
 
 // A show that is not in the catalogue yet is requested by the first seller who has a ticket for it
@@ -16,8 +16,6 @@ export interface EventRequest {
   dateISO: string;
   venue: string;
   city: string;
-  country?: string;
-  currency?: Currency;
   category: Category;
   /** What the seller filled in: at least their own category when the ticket prints a price. */
   faceValues: { tier: string; value: number }[];
@@ -57,14 +55,6 @@ export const SEED_EVENT_REQUESTS: EventRequest[] = [
     note: "Di halamannya baru ada Rp325.000 sampai Rp800.000, belum per kategori.",
     createdAtISO: "2026-10-28T10:15:00+07:00",
   },
-  {
-    id: "req-babymonster-sg", status: "pending", submittedBy: "Wei Jie T.", title: "BABYMONSTER, Singapore",
-    dateISO: "2026-11-28T19:00:00+08:00", venue: "Singapore Indoor Stadium", city: "Singapore", country: "SG", currency: "USDC",
-    category: "Music", forgeryScore: 0, pdfSuspicious: false, pdfTier: "", faceValues: [],
-    organizerRef: "https://www.livenation.sg/singapore-indoor-stadium-tickets-vdp40651",
-    note: "Live Nation lists S$168 to S$358 before the booking fee, not per category yet.",
-    createdAtISO: "2026-10-27T21:40:00+07:00",
-  },
 ];
 
 interface ReqState {
@@ -86,9 +76,9 @@ export const useEventRequests = create<ReqState>()(
     {
       name: "lummy:eventreq",
       // v2 added pdfTier + organizerRef; v3 (24 Oct 2026) replaced real artists with samples; v4
-      // (29 Oct 2026) made them requests for real announced shows, with their real sources. Older
-      // stored state is reset either way.
-      version: 4,
+      // (29 Oct 2026) made them requests for real announced shows, with their real sources; v5 (Dec
+      // 2026) dropped the request for a show abroad. Older stored state is reset either way.
+      version: 5,
       migrate: () => ({ requests: SEED_EVENT_REQUESTS }),
     }
   )

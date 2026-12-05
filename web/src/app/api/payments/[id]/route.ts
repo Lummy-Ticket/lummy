@@ -1,11 +1,9 @@
 // One payment hold, for its buyer (docs/09 §6). GET reads it; a QRIS hold is brought up to date with
 // Xendit and its order written once the money is in, and the checkout page asks every few seconds.
-// POST cancels it, or in test mode pays a QRIS through Xendit's simulator. A USDC hold
-// (tasks/founder-house-usdc.md) is paid by its wallet's signatures (POST .../usdc), never by Xendit.
+// POST cancels it, or in test mode pays a QRIS through Xendit's simulator. A hold from the retired
+// USDC rails (provider "escrow", all settled by Dec 2026) is only read, never synced or changed.
 import { NextResponse } from "next/server";
 import { cancelHold, orderIdOf, PAYMENT_ID, paymentView, syncPayment, type PaymentRow } from "@/lib/payments/checkout";
-import { cancelIntentHold, intentsOperator, UNDER_WAY } from "@/lib/payments/intents";
-import { cancelUsdcHold } from "@/lib/payments/usdc";
 import { simulateQris, xenditConfig, XenditError } from "@/lib/payments/xendit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { currentUser } from "@/lib/supabase/session";
@@ -62,17 +60,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const body = (await req.json().catch(() => null)) as { action?: unknown } | null;
 
   try {
-    if (row.provider === "escrow") {
-      // On the NEAR Intents rail the buyer sends the money themselves, so a hold may be paid and still
-      // read "pending" here: it is cancelled only when nothing is on its way.
-      const op = row.channel === "INTENTS" && body?.action === "cancel" ? intentsOperator() : null;
-      if (op) {
-        const gone = await cancelIntentHold(admin, op, row);
-        return gone.ok ? await answer(admin, gone.row) : fail(409, UNDER_WAY);
-      }
-      if (body?.action === "cancel") return await answer(admin, await cancelUsdcHold(admin, row));
-      return fail(400, "aksi tidak dikenal");
-    }
+    if (row.provider === "escrow") return fail(409, "pembayaran ini sudah selesai");
     if (body?.action === "cancel") return await answer(admin, await cancelHold(admin, cfg!, row));
 
     if (body?.action === "simulate") {

@@ -7,7 +7,6 @@
 import { FEATURES } from "@/lib/features";
 import { REMEDY_LABEL, reasonMeta } from "@/lib/mock/escrow";
 import type { DisputeReason, Remedy } from "@/lib/mock/types";
-import { USDC_UNIT } from "@/lib/mock/util";
 import { REPLY_TO } from "./send";
 
 /** Links always point at the live site: an email outlives whatever server sent it. */
@@ -15,19 +14,14 @@ export const SITE = "https://lummy.id";
 
 type Lang = "id" | "en";
 type Bi = { id: string; en: string };
-export type Currency = "IDR" | "USDC";
 
 /** Brand guideline 1.0 (tailwind.config.ts): Biru Lummy, Tinta, the grey for small text, Biru Pucat. */
 const C = { navy: "#0F45B3", ink: "#1C2B4B", gray: "#5F6B7F", pale: "#EEF5FE", soft: "#F5F7FA", line: "#D2D2D2", warnBg: "#FFF5F2", warn: "#C2410C" };
 const FONT = "'Plus Jakarta Sans',Arial,Helvetica,sans-serif";
-const ARBITRUM_ONE = 42161;
 
-/** An amount in the show's own money, as the pages write it (formatMoney in lib/i18n). */
-export function money(n: number, currency: Currency, lang: Lang) {
-  const locale = lang === "id" ? "id-ID" : "en-US";
-  return currency === "USDC"
-    ? `${(n / USDC_UNIT).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC`
-    : `Rp${n.toLocaleString(locale)}`;
+/** An amount in rupiah, as the pages write it (formatMoney in lib/i18n). */
+export function money(n: number, lang: Lang) {
+  return `Rp${n.toLocaleString(lang === "id" ? "id-ID" : "en-US")}`;
 }
 
 /** Shows read in Jakarta time on the site (EVENT_TZ in lib/i18n), so here too. */
@@ -140,34 +134,15 @@ export type OrderFacts = {
   amount: number;
   fee: number;
   materai: number;
-  currency: Currency;
-  chainId: number | null;
 };
 
-const TESTNET_NOTE: Bi = {
-  id: "Demo testnet: dibayar dengan USDC uji di Arbitrum Sepolia, bukan uang sungguhan.",
-  en: "Testnet demo: paid in test USDC on Arbitrum Sepolia, not real money.",
-};
 const TEST_MODE_NOTE: Bi = {
   id: "Lummy masih mode uji: belum ada uang sungguhan yang berpindah.",
   en: "Lummy is still in test mode: no real money moves yet.",
 };
 
-/** Only the team lists on shows abroad (lib/near/team), and the team may pay there in real USDC. */
-const TEAM_LISTING_NOTE: Bi = {
-  id: "Demo NEAR HACKATHON: akun tim Lummy bisa membayar listing ini dengan USDC sungguhan di Arbitrum One; selain tim membayar dengan USDC uji.",
-  en: "NEAR HACKATHON demo: Lummy team accounts can pay for this listing in real USDC on Arbitrum One; anyone else pays in test USDC.",
-};
-
-const TEAM_DEMO_NOTE: Bi = {
-  id: "Demo NEAR HACKATHON: USDC sungguhan di Arbitrum One, khusus akun tim Lummy, belum dibuka untuk umum.",
-  en: "NEAR HACKATHON demo: real USDC on Arbitrum One, for Lummy team accounts only, not open to the public.",
-};
-
 /** Said wherever money is, for as long as none of it is real (lib/features.ts, `payouts`). */
-function moneyNote(o: OrderFacts): Bi | undefined {
-  if (o.currency === "USDC" && o.chainId !== ARBITRUM_ONE) return TESTNET_NOTE;
-  if (o.currency === "USDC") return TEAM_DEMO_NOTE;
+function moneyNote(): Bi | undefined {
   return FEATURES.payouts ? undefined : TEST_MODE_NOTE;
 }
 
@@ -199,11 +174,11 @@ export function orderPaid(o: OrderFacts): Rendered {
       factShow(o),
       { label: { id: "Tanggal", en: "Date" }, value: both((lang) => showDate(o.eventDate, lang)) },
       factTier(o),
-      { label: { id: "Total dibayar", en: "Total paid" }, value: both((lang) => money(total(o), o.currency, lang)) },
+      { label: { id: "Total dibayar", en: "Total paid" }, value: both((lang) => money(total(o), lang)) },
       factOrder(o),
     ],
     action: { path: `/tickets/${o.id}`, ...OPEN_ORDER },
-    note: moneyNote(o),
+    note: moneyNote(),
     why: WHY_BUYER,
   });
 }
@@ -235,11 +210,11 @@ export function orderSold(o: OrderFacts): Rendered {
       factShow(o),
       { label: { id: "Tanggal", en: "Date" }, value: both((lang) => showDate(o.eventDate, lang)) },
       factTier(o),
-      { label: { id: "Hasil penjualan", en: "Sale amount" }, value: both((lang) => money(o.amount, o.currency, lang)) },
+      { label: { id: "Hasil penjualan", en: "Sale amount" }, value: both((lang) => money(o.amount, lang)) },
       factOrder(o),
     ],
     action: OPEN_SALES,
-    note: moneyNote(o),
+    note: moneyNote(),
     why: WHY_SELLER,
   });
 }
@@ -263,7 +238,7 @@ export function claimToSeller(o: OrderFacts, reason: DisputeReason): Rendered {
     ],
     facts: [factShow(o), factTier(o), { label: { id: "Alasan klaim", en: "Claim" }, value: r }, factOrder(o)],
     action: OPEN_SALES,
-    note: moneyNote(o),
+    note: moneyNote(),
     why: WHY_SELLER,
   });
 }
@@ -287,7 +262,7 @@ export function claimReceipt(o: OrderFacts, reason: DisputeReason): Rendered {
     ],
     facts: [factShow(o), { label: { id: "Alasan klaim", en: "Claim" }, value: r }, factOrder(o)],
     action: { path: `/tickets/${o.id}`, ...OPEN_ORDER },
-    note: moneyNote(o),
+    note: moneyNote(),
     why: WHY_BUYER,
   });
 }
@@ -313,12 +288,12 @@ export function ruling(o: OrderFacts, side: "buyer" | "seller", remedy: Remedy, 
       factShow(o),
       { label: { id: "Putusan", en: "Ruling" }, value: decided },
       buyer
-        ? { label: { id: "Kembali ke kamu", en: "Back to you" }, value: both((lang) => money(refund, o.currency, lang)) }
-        : { label: { id: "Diteruskan ke kamu", en: "To you" }, value: both((lang) => money(Math.max(0, o.amount - refund), o.currency, lang)) },
+        ? { label: { id: "Kembali ke kamu", en: "Back to you" }, value: both((lang) => money(refund, lang)) }
+        : { label: { id: "Diteruskan ke kamu", en: "To you" }, value: both((lang) => money(Math.max(0, o.amount - refund), lang)) },
       factOrder(o),
     ],
     action: buyer ? { path: `/tickets/${o.id}`, ...OPEN_ORDER } : OPEN_SALES,
-    note: moneyNote(o),
+    note: moneyNote(),
     why: buyer ? WHY_BUYER : WHY_SELLER,
   });
 }
@@ -340,9 +315,9 @@ export function showCancelled(o: OrderFacts): Rendered {
         en: "The seller is not penalised: a cancellation is no one's fault.",
       },
     ],
-    facts: [factShow(o), factTier(o), { label: { id: "Direfund", en: "Refunded" }, value: both((lang) => money(total(o), o.currency, lang)) }, factOrder(o)],
+    facts: [factShow(o), factTier(o), { label: { id: "Direfund", en: "Refunded" }, value: both((lang) => money(total(o), lang)) }, factOrder(o)],
     action: { path: `/tickets/${o.id}`, ...OPEN_ORDER },
-    note: moneyNote(o),
+    note: moneyNote(),
     why: WHY_BUYER,
   });
 }
@@ -387,16 +362,14 @@ export type ListingFacts = {
   eventDate: string;
   tierName: string;
   quantity: number;
-  /** Per ticket, in the show's money, before the fee. */
+  /** Per ticket, in rupiah, before the fee. */
   askPrice: number;
-  currency: Currency;
 };
 
 /** Tickets went on sale for a show, or a tier, the recipient follows. */
 export function ticketsListed(l: ListingFacts): Rendered {
   // The listings on real shows are samples until real sellers list there (lib/features.ts, `realListings`).
-  const sample = l.currency === "USDC" || !FEATURES.realListings;
-  const fee = l.currency === "IDR";
+  const sample = !FEATURES.realListings;
   return render({
     subject: { id: "Tiket baru", en: "New tickets" },
     about: l.eventTitle,
@@ -412,8 +385,8 @@ export function ticketsListed(l: ListingFacts): Rendered {
       { label: { id: "Tanggal", en: "Date" }, value: both((lang) => showDate(l.eventDate, lang)) },
       { label: { id: "Kategori", en: "Tier" }, value: same(`${l.tierName} × ${l.quantity}`) },
       {
-        label: fee ? { id: "Harga per tiket, sebelum biaya layanan", en: "Price per ticket, before the fee" } : { id: "Harga per tiket", en: "Price per ticket" },
-        value: both((lang) => money(l.askPrice, l.currency, lang)),
+        label: { id: "Harga per tiket, sebelum biaya layanan", en: "Price per ticket, before the fee" },
+        value: both((lang) => money(l.askPrice, lang)),
       },
     ],
     action: { path: `/events/${l.eventId}`, label: { id: "Lihat tiketnya", en: "See the tickets" } },
@@ -446,11 +419,10 @@ export function listingReviewed(l: ListingFacts, cleared: boolean): Rendered {
     facts: [
       { label: { id: "Acara", en: "Show" }, value: same(l.eventTitle) },
       { label: { id: "Kategori", en: "Tier" }, value: same(`${l.tierName} × ${l.quantity}`) },
-      { label: { id: "Harga per tiket", en: "Price per ticket" }, value: both((lang) => money(l.askPrice, l.currency, lang)) },
+      { label: { id: "Harga per tiket", en: "Price per ticket" }, value: both((lang) => money(l.askPrice, lang)) },
     ],
     action: OPEN_SALES,
-    // "No real money moves yet" was wrong on a show abroad, where the team pays in real USDC (T4, 10 Nov 2026).
-    note: l.currency === "USDC" ? TEAM_LISTING_NOTE : FEATURES.payouts ? undefined : TEST_MODE_NOTE,
+    note: FEATURES.payouts ? undefined : TEST_MODE_NOTE,
     why: { id: "Kamu menerima email ini karena memasang listing ini di Lummy.", en: "You get this email because you posted this listing on Lummy." },
   });
 }

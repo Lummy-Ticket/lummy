@@ -1,6 +1,5 @@
-// Writing an order, shared by both ways of paying: straight away while payment is simulated or
-// runs on the testnet escrow (POST /api/orders), and after Xendit reports a QRIS payment
-// (lib/payments/checkout, docs/09 §6). The price, fee and stamp duty come from the listing here,
+// Writing an order, shared by both ways of paying: straight away while payment is simulated
+// (POST /api/orders), and after Xendit reports a QRIS payment (lib/payments/checkout, docs/09 §6). The price, fee and stamp duty come from the listing here,
 // never from the browser.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DISPUTE_WINDOW_H, EVENT_DURATION_H } from "@/lib/mock/escrow";
@@ -25,12 +24,10 @@ export type ListingForSale = Pick<
 >;
 
 type EventRow = Database["public"]["Views"]["catalogue_events"]["Row"];
-export type Currency = "IDR" | "USDC";
 
 export type Purchase = {
   listing: ListingForSale;
-  /** `currency` decides the rail: IDR is QRIS (or simulated), USDC is the buyer's own wallet. */
-  event: { title: string; starts_at: string; country: string; currency: Currency } & Pick<EventRow, "status" | "image_url" | "transfer_policy">;
+  event: { title: string; starts_at: string } & Pick<EventRow, "status" | "image_url" | "transfer_policy">;
   tierName: string;
   /** When the show is scheduled to end: the start of the claim window. */
   scheduledEnd: number;
@@ -45,12 +42,13 @@ export async function loadPurchase(admin: Admin, listingId: string): Promise<{ o
   if (error) return fail(500, error.message);
   if (!listing) return { ok: true, listing: null, purchase: null };
   const [ev, tier] = await Promise.all([
-    admin.from("catalogue_events").select("title, starts_at, status, image_url, transfer_policy, country, currency").eq("id", listing.event_id).maybeSingle(),
+    admin.from("catalogue_events").select("title, starts_at, status, image_url, transfer_policy, currency").eq("id", listing.event_id).maybeSingle(),
     admin.from("tiers").select("name").eq("id", listing.tier_id).maybeSingle(),
   ]);
   if (ev.error || tier.error) return fail(500, (ev.error ?? tier.error)!.message);
   const event = ev.data;
-  if (!event?.title || !event.starts_at || !tier.data) return { ok: true, listing, purchase: null };
+  // A show priced in anything but rupiah is left from the USDC demos of Oct-Nov 2026: not for sale.
+  if (!event?.title || !event.starts_at || !tier.data || (event.currency ?? "IDR") !== "IDR") return { ok: true, listing, purchase: null };
   return {
     ok: true,
     listing,
@@ -62,8 +60,6 @@ export async function loadPurchase(admin: Admin, listingId: string): Promise<{ o
         status: event.status,
         image_url: event.image_url,
         transfer_policy: event.transfer_policy,
-        country: event.country ?? "ID",
-        currency: event.currency === "USDC" ? "USDC" : "IDR",
       },
       tierName: tier.data.name,
       scheduledEnd: new Date(event.starts_at).getTime() + EVENT_DURATION_H * H,
@@ -87,31 +83,15 @@ export async function checkPurchase(admin: Admin, buyerId: string, listingId: st
   return { ok: true, purchase };
 }
 
-/**
- * Money for `quantity` seats: the subtotal the escrow holds, the fee and the stamp duty. A show paid
- * in USDC (in micro-USDC) has neither while it runs on testnet: the contract takes no fee, and a fee
- * would need a second authorisation to Lummy (tasks/founder-house-usdc.md, finding 4).
- */
-export function priceOf(askPrice: number, quantity: number, currency: Currency = "IDR") {
+/** Money for `quantity` seats: the subtotal held until the show, the fee and the stamp duty. */
+export function priceOf(askPrice: number, quantity: number) {
   const amount = askPrice * quantity;
-  if (currency === "USDC") return { amount, fee: 0, materai: 0, total: amount };
   const fee = platformFee(amount);
   return { amount, fee, materai: MATERAI, total: amount + fee + MATERAI };
 }
 
-export type ChainFields = {
-  chain_id: number;
-  contract_address: string;
-  onchain_listing_id: string;
-  onchain_price: string;
-  dispute_deadline: string;
-  tx_create: string;
-  tx_fund: string;
-  tx_handover: string;
-};
-
 /**
- * The order row for a purchase. `endsAt` starts the claim window (the demo switch moves it).
+ * The order row for a purchase. `endsAt` starts the claim window.
  * `price` is what the buyer actually paid, when that was settled earlier (a QRIS hold); without it
  * the price comes from the listing now.
  */
@@ -121,15 +101,11 @@ export function orderInsert(
   quantity: number,
   opts: {
     endsAt: number;
-    chain?: ChainFields | null;
     paymentId?: string;
     price?: { amount: number; fee: number; materai: number };
-    /** Paid from the buyer's own wallet: the rail and the wallet that signed. */
-    usdcWallet?: string;
   }
 ): OrderInsert {
-  const { amount, fee, materai } = opts.price ?? priceOf(p.listing.ask_price, quantity, p.event.currency);
-  const chain = opts.chain ?? null;
+  const { amount, fee, materai } = opts.price ?? priceOf(p.listing.ask_price, quantity);
   return {
     listing_id: p.listing.id,
     event_id: p.listing.event_id,
@@ -148,13 +124,9 @@ export function orderInsert(
     late_listing: p.listing.late_listing,
     // The seller's PDF is handed over with the order (GET /api/orders/[id]/ticket).
     ticket_file: !!p.listing.ticket_path,
-    // After the handover the contract is already in its window state.
-    escrow_status: chain ? "DisputeWindow" : "Funded",
-    event_ends_at: iso(chain ? Math.floor(opts.endsAt / 1000) * 1000 : opts.endsAt),
-    dispute_deadline: chain ? chain.dispute_deadline : iso(opts.endsAt + DISPUTE_WINDOW_H * H),
+    escrow_status: "Funded",
+    event_ends_at: iso(opts.endsAt),
+    dispute_deadline: iso(opts.endsAt + DISPUTE_WINDOW_H * H),
     payment_id: opts.paymentId ?? null,
-    // Paid from a wallet: LummyEscrow is the order's public record, so the QRIS ledger skips it.
-    ...(opts.usdcWallet ? { rail: "usdc", buyer_wallet: opts.usdcWallet, ledger_status: "Skipped" } : {}),
-    ...chain,
   };
 }

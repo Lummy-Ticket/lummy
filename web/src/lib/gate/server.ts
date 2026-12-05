@@ -5,12 +5,9 @@
 // before on something else (the seller's copy), that refusal is the proof: the order is refunded in
 // full at once and the seller charged the penalty, with no claim to file and nobody to judge it.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { Hex } from "viem";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { chainError, operatorSetup, readListing, settle } from "@/lib/chain/server";
 import { penaltyFor } from "@/lib/mock/escrow";
 import type { DisputeEvidence } from "@/lib/mock/types";
-import { queueLedgerSync } from "@/lib/orders/ledger";
 import { HELD, ORDER_SELECT, orderFromRow, type OrderRow } from "@/lib/orders/map";
 import { barcodeKey } from "@/lib/tickets/barcode";
 import { ticketPepper } from "@/lib/tickets/server";
@@ -44,7 +41,7 @@ export type GateOutcome = {
   /** On a refusal: when the ticket first went in, on what, and whether that was this same buyer. */
   firstUse?: { at: string; credential: string; byThisBuyer: boolean };
   /** A refusal that refunded the buyer, or why the refund could not be made here. */
-  refund?: { amount: number; penalty: number; onChain: boolean } | { error: string };
+  refund?: { amount: number; penalty: number } | { error: string };
   scanId?: number;
 };
 
@@ -242,7 +239,6 @@ export async function simulateCopy(admin: Admin, orderId: string, s: Scan): Prom
   const row = await loadOrder(admin, orderId);
   if (!row) throw new GateError("pesanan tidak ditemukan", 404);
   if (row.event_id !== s.eventId) throw new GateError("pesanan ini untuk acara lain", 409);
-  if (row.chain_id === 42161) return { result: "refused", reason: "LIVE_MONEY", credential: "copy", orderId };
   if (row.payment_id) {
     const pay = await admin.from("payments").select("test_mode").eq("id", row.payment_id).single();
     if (pay.error) throw new Error(pay.error.message);
@@ -256,9 +252,7 @@ export async function simulateCopy(admin: Admin, orderId: string, s: Scan): Prom
 }
 
 /**
- * The refund a gate refusal triggers: a claim filed and decided by the gate's own record. On a chain
- * escrow the contract moves the money first, as with every verdict on it; a QRIS order's public
- * record follows in the background.
+ * The refund a gate refusal triggers: a claim filed and decided by the gate's own record.
  */
 async function refundAtGate(
   admin: Admin,
@@ -276,26 +270,6 @@ async function refundAtGate(
     showsBarcode: true,
     gate: { scanId: gate.scanId, gate: gate.gate, firstUseAtISO: gate.firstUseAtISO, firstUse: gate.firstUse },
   };
-
-  let tx: { tx: string; withdrawals: string[] } | null = null;
-  if (order.chain) {
-    const op = operatorSetup();
-    if (!op) return { error: "mode chain mati: kunci operator belum diset" };
-    try {
-      // The contract may be part way already (an earlier try stopped between its two steps), so it
-      // is read first and only what is missing is sent; a refund it already made is just recorded.
-      const id = order.chain.listingId as Hex;
-      const live = await readListing(op, id);
-      if (live.status === "Funded" || live.status === "DisputeWindow") {
-        if (!live.disputed) await settle(op, id, "dispute");
-        tx = await settle(op, id, "resolve", BigInt(order.chain.price));
-      } else if (live.status !== "Refunded") {
-        return { error: `escrow di kontrak sudah ${live.status}` };
-      }
-    } catch (e) {
-      return { error: chainError(e) };
-    }
-  }
 
   const at = new Date().toISOString();
   if (!order.dispute) {
@@ -321,12 +295,11 @@ async function refundAtGate(
   if (ruled.error) return { error: ruled.error.message };
   const settled = await admin
     .from("orders")
-    .update({ disputed: true, escrow_status: "Refunded", ...(tx ? { tx_settle: tx.tx, tx_withdrawals: tx.withdrawals } : {}) })
+    .update({ disputed: true, escrow_status: "Refunded" })
     .eq("id", row.id)
     .in("escrow_status", HELD);
   if (settled.error) return { error: settled.error.message };
-  if (row.payment_id) queueLedgerSync(admin, row.id);
-  return { amount, penalty, onChain: !!order.chain };
+  return { amount, penalty };
 }
 
 /** Whether, and when, this order went in through the gate. */

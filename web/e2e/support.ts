@@ -146,12 +146,11 @@ export function listingWhere(what: string, fits: (l: Listing, e: SeedEvent) => b
   throw new Error(`no listing on an upcoming show in the seed is ${what}: add the next real shows (tasks 12.7)`);
 }
 
-export const rupiah = (e: SeedEvent) => (e.currency ?? "IDR") === "IDR";
 export { isBuyable };
 
 /** A rupiah show whose cheapest listing sells one ticket, the count its page opens on, and that listing. */
 export function cheapestSingle(): { show: SeedEvent; listing: Listing } {
-  for (const e of upcoming().filter(rupiah)) {
+  for (const e of upcoming()) {
     const ls = onSale(e).filter(isBuyable);
     if (!ls.length) continue;
     const low = Math.min(...ls.map((l) => l.askPrice));

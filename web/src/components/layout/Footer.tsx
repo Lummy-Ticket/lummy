@@ -7,7 +7,6 @@ import { Mail, ShieldCheck } from "lucide-react";
 import { CONTACT_EMAIL } from "@/components/legal/LegalPage";
 import { TEST_MODE, feedbackHref } from "./TestModeNotice";
 import { useT } from "@/lib/i18n";
-import { FEATURES } from "@/lib/features";
 
 // Only pages that exist. A footer full of "#" links reads as a template.
 const cols: { en: string; id: string; links: { en: string; id: string; href: string }[] }[] = [
@@ -32,13 +31,6 @@ const cols: { en: string; id: string; links: { en: string; id: string; href: str
       { en: "How it works", id: "Cara kerja", href: "/how-it-works" },
       { en: "When something goes wrong", id: "Kalau ada masalah", href: "/how-it-works#coverage" },
       { en: "About", id: "Tentang", href: "/about" },
-      // Both still open by URL; linked only while the hackathon showcase is on (FEATURES.showcase).
-      ...(FEATURES.showcase
-        ? [
-            { en: "NEAR HACKATHON entry", id: "Karya NEAR HACKATHON", href: "/near" },
-            { en: "Public proof", id: "Bukti publik", href: "/proof" },
-          ]
-        : []),
       { en: "Privacy", id: "Privasi", href: "/privacy" },
       { en: "Terms", id: "Syarat dan ketentuan", href: "/terms" },
     ],

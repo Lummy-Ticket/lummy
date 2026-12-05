@@ -4,14 +4,13 @@
 // than trust what the page says it read.
 import type { EventItem } from "@/lib/mock/types";
 import { aiProvider, extractTicketFacts, type Provider, type ShowForTicket } from "./ai";
-import type { TeeReceipt } from "./near-ai";
 import { MIN_HOLDER_CHARS, showDay, type TicketFacts } from "./checks";
 import { prepareForExtraction } from "./extract";
 
 if (typeof window !== "undefined") throw new Error("lib/tickets/fill is server-only");
 
 export type FillOutcome =
-  | { ok: true; facts: TicketFacts; model: string; receipt?: TeeReceipt }
+  | { ok: true; facts: TicketFacts; model: string }
   | { ok: false; reason: "off" | "no_text" | "no_ticket_page" | "holder_not_found" | "personal_data_left" | "busy" | "failed" | "bad_answer" };
 
 /**
@@ -40,7 +39,7 @@ export async function readTicketFacts(
   }
   // One barcode is one ticket, as the listing counts them, whatever the text says it admits.
   const quantity = clean.barcodes > 0 ? clean.barcodes : out.facts.quantity;
-  return { ok: true, facts: { ...out.facts, quantity }, model: out.model, ...(out.receipt ? { receipt: out.receipt } : {}) };
+  return { ok: true, facts: { ...out.facts, quantity }, model: out.model };
 }
 
 /**

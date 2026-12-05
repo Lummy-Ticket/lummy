@@ -19,7 +19,7 @@ export {
 export * from "./util";
 export * from "./escrow";
 export * from "./transfer";
-export { useOrders, withChainSnapshot, type ChainSnapshot, type ChainSettlement } from "./useOrders";
+export { useOrders } from "./useOrders";
 export { useSellerListings, type SellerListing } from "./useSellerListings";
 export { useEventRequests, type EventRequest } from "./useEventRequests";
 export { useAlerts, type AlertChannel, type AlertSub } from "./useAlerts";

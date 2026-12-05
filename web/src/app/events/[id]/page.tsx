@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  MapPin, Calendar, Lock, ArrowLeft, ArrowRight, ScanLine, AlertTriangle, CheckCircle2, ShieldCheck, Cpu,
+  MapPin, Calendar, Lock, ArrowLeft, ArrowRight, ScanLine, AlertTriangle, CheckCircle2, ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,6 @@ import { TransferPolicyNote } from "@/components/common/TransferPolicyNote";
 import {
   getTier, isBuyable, clearedByStaff, isEventOver, isSaleClosed, resaleAllowed, capOf, SELLER_PENALTY_PCT, PENALTY_NOTE, useUser, type Listing, type EventItem,
 } from "@/lib/mock";
-import { useNearOptions } from "@/lib/payments/client";
 import { useAccountListings } from "@/lib/listings/client";
 import { useT, useFormatters, useCategoryLabel } from "@/lib/i18n";
 import { useCatalogue, useEventText } from "@/lib/catalogue";
@@ -25,7 +24,7 @@ import { TEST_MODE } from "@/components/layout/TestModeNotice";
 function ListingRow({ event, listing, qty, cheapest, index, sampleTag, mine }: { event: EventItem; listing: Listing; qty: number; cheapest?: boolean; index: number; sampleTag?: boolean; mine?: boolean }) {
   const t = useT();
   const { formatMoney } = useFormatters();
-  const money = (n: number) => formatMoney(n, event.currency);
+  const money = (n: number) => formatMoney(n);
   const tier = getTier(event, listing.tierId);
   const markup = Math.round((listing.askPrice / listing.faceValue - 1) * 100);
   const total = listing.askPrice * qty;
@@ -68,12 +67,6 @@ function ListingRow({ event, listing, qty, cheapest, index, sampleTag, mine }: {
           <span data-listing-seat className="text-sm text-neutral-black break-words">
             {t("On the ticket", "Posisi di tiket")}: {listing.seat}
           </span>
-        )}
-        {/* NEAR HACKATHON: the ticket was read by a model in NEAR AI's TEE, and anyone can check the signed receipt. */}
-        {FEATURES.showcase && listing.teeVerifyUrl && (
-          <a data-listing-tee href={listing.teeVerifyUrl} target="_blank" rel="noreferrer" className="text-xs text-primary-navy font-medium inline-flex items-center gap-1 w-fit">
-            <Cpu className="w-3 h-3" /> {t("Read by AI in NEAR AI's TEE: check the receipt", "Dibaca AI di TEE NEAR AI: cek buktinya")}
-          </a>
         )}
         <span className="text-sm text-neutral-gray">
           {t(`Face value ${money(listing.faceValue)}`, `Harga asli ${money(listing.faceValue)}`)}
@@ -154,18 +147,13 @@ export default function EventDetailPage() {
   const params = useParams<{ id: string }>();
   const catalogue = useCatalogue();
   const event = catalogue.eventById(params.id);
-  // On a show abroad a team account pays real USDC through NEAR Intents (lib/near/team), so the testnet
-  // notice below says so to it (T4, 10 Nov 2026). Asked only for a signed-in account on such a show.
-  const account = useUser((s) => !!s.user?.account);
-  const team = useNearOptions(account && event?.currency === "USDC")?.team === true;
   // The account's own listings, to mark them on its own show rather than offer to sell them back to it.
   const sellerId = useUser((s) => (s.user?.account ? s.user.id : null));
   const { listings: myListings } = useAccountListings(sellerId ? { seller: sellerId } : null);
   const mine = useMemo(() => new Set((myListings ?? []).map((l) => l.id)), [myListings]);
   const [sort, setSort] = useState<SortId>("cheap");
   // Opens on the number of tickets the cheapest listing sells, so the "From" price beside the list
-  // is in it. A fixed 2 hid the single 9.50 USDC ticket on a USDC show, the one a faucet's 10 test
-  // USDC can buy, while the sidebar said "From 9.50 USDC".
+  // is in it. A fixed 2 once hid a single cheapest ticket while the sidebar quoted its price.
   const [qty, setQty] = useState(() => {
     const onSale = (event ? catalogue.listingsByEvent(event.id) : []).filter((l) => l.status === "active" && isBuyable(l));
     if (!onSale.length) return 1;
@@ -200,9 +188,8 @@ export default function EventDetailPage() {
   const forSale = listings.filter(isBuyable).length;
   // Buyable listings the ticket count hides, so the list adds up to that count.
   const otherQuantities = forSale - buyable.length;
-  // Beta testers' own tickets next to Lummy's samples: then each sample row says so. A show abroad
-  // has only the team's samples, files included (lib/near/team), as its own notice says.
-  const mixed = !FEATURES.realListings && event.currency !== "USDC" && listings.some((l) => l.realTicket);
+  // Beta testers' own tickets next to Lummy's samples: then each sample row says so.
+  const mixed = !FEATURES.realListings && listings.some((l) => l.realTicket);
   const over = isEventOver(event);
   // Running now: still on the page until it ends, but nothing can be bought or listed any more.
   const started = !over && isSaleClosed(event);
@@ -241,7 +228,7 @@ export default function EventDetailPage() {
           )}
           {/* Real shows, sample listings: no fan should read them as tickets on sale (lib/features.ts).
               Once beta testers list their own tickets, the page says which are which. */}
-          {!over && event.currency !== "USDC" && !FEATURES.realListings && (
+          {!over && !FEATURES.realListings && (
             <p data-sample-listings className="mt-3 flex items-start gap-2 rounded-2xl bg-secondary-orange-soft px-3 py-2 text-xs text-secondary-orange-dark">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               {mixed
@@ -255,36 +242,6 @@ export default function EventDetailPage() {
                   )}
             </p>
           )}
-          {/* A real show abroad, sold here only as a testnet demo: no fan should read these as real
-              tickets on sale (tasks/real-events-2026.md). */}
-          {event.currency === "USDC" && (
-            <p data-usdc-demo className="mt-3 flex items-start gap-2 rounded-2xl bg-secondary-orange-soft px-3 py-2 text-xs text-secondary-orange-dark">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              {team ? (
-                <span data-usdc-team>
-                  {t(
-                    "NEAR HACKATHON demo, team account: you can pay here in real USDC from any chain through NEAR Intents, into the escrow on Arbitrum One, capped at a small amount. The tickets are samples, and everyone else pays test USDC on Arbitrum Sepolia. At the door, the organiser's own rules apply.",
-                    "Demo NEAR HACKATHON, akun tim: di sini kamu bisa membayar dengan USDC sungguhan dari chain mana pun lewat NEAR Intents, masuk ke escrow di Arbitrum One, dengan batas nominal kecil. Tiketnya contoh, dan selain tim membayar dengan USDC uji di Arbitrum Sepolia. Di pintu masuk, aturan penyelenggara yang berlaku."
-                  )}
-                </span>
-              ) : (
-                <span>
-                  {t(
-                    "Testnet demo: the tickets on this page are samples, not real tickets for sale, and they are paid in test USDC on Arbitrum Sepolia. At the door, the organiser's own rules apply.",
-                    "Demo testnet: tiket di halaman ini contoh, bukan tiket sungguhan yang dijual, dan dibayar dengan USDC uji di Arbitrum Sepolia. Di pintu masuk, aturan penyelenggara yang berlaku."
-                  )}
-                  {/* Said before the click: a demo account reaches checkout and meets a greyed-out button. */}
-                  <span data-usdc-needs className="block mt-1 font-semibold text-neutral-black">
-                    {t(
-                      "To pay, sign in with your email and use a browser wallet such as MetaMask. A demo account can look but cannot pay in USDC.",
-                      "Untuk membayar, masuk dengan email-mu dan pakai wallet di browser seperti MetaMask. Akun demo bisa melihat, tapi tidak bisa membayar dengan USDC."
-                    )}
-                  </span>
-                </span>
-              )}
-            </p>
-          )}
-
           {over || started ? (
             <div data-sales-closed className="mt-10 rounded-2xl bg-secondary-gray-soft p-6 text-center">
               <p className="font-semibold text-neutral-black">{over ? t("This show has ended", "Acara ini sudah selesai") : t("This show has started", "Acara ini sudah dimulai")}</p>
@@ -398,7 +355,7 @@ export default function EventDetailPage() {
               {event.fromPrice > 0 && !over && !started ? (
                 <>
                   <div className="text-xs text-secondary-brown-dark">{t("From", "Mulai dari")}</div>
-                  <div className="tabular-nums font-bold text-2xl text-neutral-black">{formatMoney(event.fromPrice, event.currency)}</div>
+                  <div className="tabular-nums font-bold text-2xl text-neutral-black">{formatMoney(event.fromPrice)}</div>
                   <p className="text-xs text-secondary-brown-dark mt-1">
                     {forSale === 1
                       ? t("1 listing you can buy right now", "1 listing yang bisa dibeli sekarang")
@@ -421,8 +378,8 @@ export default function EventDetailPage() {
             </div>
           </div>
           {/* A fan with a ticket for this show goes straight to the sell form with the show picked. Not
-              for a show that is over or forbids resale, nor one paid in USDC, where selling is not open. */}
-          {!over && !started && !closed && event.currency !== "USDC" && (
+              for a show that is over or forbids resale. */}
+          {!over && !started && !closed && (
             <Link
               href={`/sell?event=${event.id}`}
               data-sell-this-show
@@ -435,8 +392,7 @@ export default function EventDetailPage() {
               <ArrowRight className="w-4 h-4 text-primary-navy shrink-0 transition group-hover:translate-x-0.5" />
             </Link>
           )}
-          {/* The name rules and the letter are for shows in Indonesia; abroad the organiser's own rules apply. */}
-          {!over && event.currency !== "USDC" && <TransferPolicyNote policy={event.transferPolicy} audience="buyer" />}
+          {!over && <TransferPolicyNote policy={event.transferPolicy} audience="buyer" />}
           {/* A show that is over has no tickets left to wait for. */}
           {!closed && !over && <NotifyCard event={event} />}
         </aside>

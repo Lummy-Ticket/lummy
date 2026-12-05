@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { TicketBand } from "@/components/ui/ticket-band";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { useT } from "@/lib/i18n";
-import { FEATURES } from "@/lib/features";
 
 // What resale looks like in Indonesia today. Qualitative on purpose: no numbers we
 // cannot source.
@@ -38,18 +37,11 @@ const principles = [
     bodyEn: "Money is held until the show is over. Cheating stops paying when the payout comes after the gate.",
     bodyId: "Uang ditahan sampai acara selesai. Menipu jadi tidak menguntungkan kalau pembayaran datang setelah gate.",
   },
-  // With the hackathon showcase off (FEATURES.showcase) there is no ledger or USDC to explain away.
-  FEATURES.showcase
-    ? {
-        en: "No crypto to learn for a show in Indonesia", id: "Gak perlu ngerti kripto untuk acara di Indonesia",
-        bodyEn: "Sign in with email and pay with QRIS in rupiah; the ledger underneath is ours to run. For a show abroad, pay test USDC from your own wallet: two signatures, no gas to pay.",
-        bodyId: "Masuk pakai email dan bayar QRIS dalam rupiah; pencatatannya biar kami yang urus. Untuk acara di luar negeri, bayar USDC uji dari wallet-mu sendiri: dua tanda tangan, tanpa bayar gas.",
-      }
-    : {
-        en: "Pay the way you already do", id: "Bayar seperti biasa",
-        bodyEn: "Sign in with your email and pay with QRIS in rupiah, from any banking or e-wallet app.",
-        bodyId: "Masuk pakai email dan bayar QRIS dalam rupiah, dari aplikasi bank atau e-wallet apa pun.",
-      },
+  {
+    en: "Pay the way you already do", id: "Bayar seperti biasa",
+    bodyEn: "Sign in with your email and pay with QRIS in rupiah, from any banking or e-wallet app.",
+    bodyId: "Masuk pakai email dan bayar QRIS dalam rupiah, dari aplikasi bank atau e-wallet apa pun.",
+  },
   {
     en: "Fair prices by design", id: "Harga wajar sejak awal",
     bodyEn: "Face value, markup and fees are shown before you pay, and resale is capped at 150%.",

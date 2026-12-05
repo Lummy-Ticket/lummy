@@ -4,7 +4,6 @@
 // visitor only ever receives rows they are a party to (or every row, for staff). Writes go
 // through /api/orders, which checks each one on the server.
 import { useCallback, useEffect, useState } from "react";
-import { demoPrefs } from "@/lib/chain/client";
 import type { DisputeEvidence, DisputeReason, EvidenceKind, Order, Remedy } from "@/lib/mock/types";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { HELD, ORDER_SELECT, orderFromRow, type OrderRow } from "./map";
@@ -104,11 +103,10 @@ export class OrderError extends Error {
   }
 }
 
-async function send<T>(path: string, body: unknown, withKey = false): Promise<T> {
-  const key = withKey ? demoPrefs.key() : "";
+async function send<T>(path: string, body: unknown): Promise<T> {
   const r = await fetch(path, {
     method: "POST",
-    headers: { "content-type": "application/json", ...(key ? { "x-demo-key": key } : {}) },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
   const json = (await r.json().catch(() => ({}))) as { error?: string; error_en?: string };
@@ -116,9 +114,8 @@ async function send<T>(path: string, body: unknown, withKey = false): Promise<T>
   return json as T;
 }
 
-/** Buys with the signed-in account. Chain mode and the "show is over" switch need the demo key. */
-export const placeOrder = (input: { listingId: string; quantity: number; chain: boolean; demoEnded: boolean }) =>
-  send<{ id: string }>("/api/orders", input, input.chain || input.demoEnded);
+/** Buys with the signed-in account. */
+export const placeOrder = (input: { listingId: string; quantity: number }) => send<{ id: string }>("/api/orders", input);
 
 export type OrderAction =
   | { action: "docs"; which: "letter" | "sellerId" }
@@ -129,7 +126,7 @@ export type OrderAction =
   | { action: "postponed-refund" };
 
 export const orderAction = (id: string, input: OrderAction) =>
-  send<{ ok: true; tx?: string; withdrawals?: string[] }>(`/api/orders/${encodeURIComponent(id)}`, input);
+  send<{ ok: true; withdrawals?: string[] }>(`/api/orders/${encodeURIComponent(id)}`, input);
 
 /**
  * A claim photo: the server hands out a one-off token, the browser puts the original file straight

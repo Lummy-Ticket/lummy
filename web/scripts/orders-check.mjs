@@ -6,8 +6,7 @@
 // (demo accounts back to one order in every phase, the seed catalogue whole again). Needs a running app with
 // Supabase env and demo accounts, plus SUPABASE_SECRET_KEY (web/.env.local) to set up its own
 // listings and a throwaway account. Everything it makes is deleted at the end, even when a check
-// fails. CHAIN=1 also pays the checkout through the escrow contract the server points at (the
-// server needs the operator keys, and the claim and verdict then run on chain too).
+// fails.
 //   BASE=http://127.0.0.1:3000 DEMO_KEY=... npm run orders:check
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
@@ -18,7 +17,6 @@ import { openSignInLink } from "./lib/confirm.mjs";
 loadTarget();
 const BASE = process.env.BASE ?? "http://127.0.0.1:3000";
 const DEMO_KEY = process.env.DEMO_KEY ?? "";
-const CHAIN = process.env.CHAIN === "1";
 const EXEC = process.env.CHROME ?? "/opt/google/chrome/chrome";
 const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -129,18 +127,11 @@ try {
   check("tepat satu pesanan tersimpan", (await orderOf(L2)).length === 1);
 
   // --- The checkout in the browser, as the buyer would use it
-  if (CHAIN) {
-    await buyer.page.evaluate((key) => {
-      localStorage.setItem("lummy:chain-on", "1");
-      if (key) localStorage.setItem("lummy:demo-key", key);
-    }, DEMO_KEY);
-  }
   await buyer.page.goto(`${BASE}/checkout?listing=${L1}&qty=1`, { waitUntil: "networkidle" });
   // With QRIS on (a Xendit test key on the server), the account pays through it, and Xendit's
   // simulator stands in for the buyer's app (docs/09 §6; payments:check covers that path in full).
-  const qris = !CHAIN && (await buyer.page.locator("[data-qris-note]").isVisible());
-  if (CHAIN) check("checkout: mode chain aktif", await buyer.page.getByText("Chain mode: a real escrow", { exact: false }).isVisible());
-  else if (qris) check("checkout: bayar lewat QRIS mode test", true);
+  const qris = await buyer.page.locator("[data-qris-note]").isVisible();
+  if (qris) check("checkout: bayar lewat QRIS mode test", true);
   else check("checkout: bilang pembayarannya simulasi", await buyer.page.locator("[data-simulated-payment]").isVisible());
   // Where the gate matches the ID to the name (events.transfer_policy id_match, as for Westlife on
   // Sound Rhythm's terms), Pay waits until the buyer says they understand that risk.
@@ -155,7 +146,7 @@ try {
   }
   await pay.click();
   if (qris) await buyer.page.locator("[data-qris-simulate]").click();
-  await buyer.page.waitForURL(/\/tickets\/or-/, { timeout: CHAIN ? 120000 : 30000 });
+  await buyer.page.waitForURL(/\/tickets\/or-/, { timeout: 30000 });
   const orderId = new URL(buyer.page.url()).pathname.split("/").pop();
   await buyer.page.getByRole("heading", { name: "Westlife 25: The Anniversary World Tour, Jakarta" }).waitFor();
   check("checkout mendarat di tiket yang baru dibeli", orderId.startsWith("or-"), orderId);
@@ -166,12 +157,8 @@ try {
   // No e-stamp is charged until a licensed provider adds one (web/src/lib/features.ts, eStamp).
   check("harga dan biaya layanan dihitung server, tanpa biaya materai", o1?.amount === 1000000 && o1.fee === 50000 && o1.materai === 0, `${o1?.amount}/${o1?.fee}/${o1?.materai}`);
   const endsAt = new Date(o1?.event_ends_at).getTime();
-  if (CHAIN) {
-    check("escrow on-chain tercatat", /^0x[0-9a-f]{64}$/.test(o1?.onchain_listing_id ?? "") && !!o1.tx_fund && o1.escrow_status === "DisputeWindow", o1?.escrow_status);
-  } else {
-    check("jadwal acara jadi awal masa sengketa", endsAt === new Date("2027-01-23T19:00:00+07:00").getTime() + 4 * 3_600_000, o1?.event_ends_at);
-    check("pembayaran simulasi: tanpa escrow on-chain", !o1?.onchain_listing_id && o1?.escrow_status === "Funded");
-  }
+  check("jadwal acara jadi awal masa sengketa", endsAt === new Date("2027-01-23T19:00:00+07:00").getTime() + 4 * 3_600_000, o1?.event_ends_at);
+  check("dana ditahan", o1?.escrow_status === "Funded");
   check("sebagian set dibeli: sisa 1 tetap dijual", JSON.stringify(await listingOf(L1)) === JSON.stringify({ quantity: 1, status: "active" }));
 
   // The catalogue is in every page: the sold listing is gone, the one with a seat left is not.
@@ -223,7 +210,7 @@ try {
   const filed = await until(async () => {
     const o = (await orderOf(L1))[0];
     return o?.disputed && claimOf(o) ? o : null;
-  }, CHAIN ? 90000 : 25000);
+  }, 25000);
   const claim = claimOf(filed);
   check("klaim dari halaman tiket tersimpan", claim?.reason === "NOT_AS_LISTED" && claim.note_en.startsWith("Dapat Reguler"));
   check("detail bukti diambil server, bukan dari browser", claim?.evidence?.fileName === "ticket-received.jpg" && claim.evidence.showsBarcode === true);
@@ -284,12 +271,11 @@ try {
   const ruled = await until(async () => {
     const o = (await orderOf(L1))[0];
     return o?.escrow_status === "Refunded" ? o : null;
-  }, CHAIN ? 90000 : 25000);
+  }, 25000);
   const verdict = claimOf(ruled);
   // The penalty is 40% of what went back, not of the whole sale (decided 29 Oct 2026).
   check("putusan: refund sebagian dan penalti penjual 40% dari yang direfund", verdict?.verdict_remedy === "REFUND_PARTIAL" && verdict.refund_amount === 500000 && verdict.seller_penalty === 200000, JSON.stringify(verdict ?? {}).slice(0, 160));
   check("alasan putusan ditulis server", !!verdict?.rationale_en && verdict.decided_by === staff.user.id);
-  if (CHAIN) check("putusan dijalankan kontrak", !!ruled?.tx_settle);
   check("putusan kedua ditolak 409", (await staff.act(orderId, { action: "verdict", remedy: "REFUND_FULL" })).status() === 409);
   await buyer.page.reload({ waitUntil: "networkidle" });
   check("pembeli melihat putusannya", await buyer.page.getByText("Verdict: partial refund").isVisible());
@@ -338,24 +324,12 @@ try {
   check("akun demo tidak kena batas itu", (await buyer.buy({ listingId: L3, quantity: 1 })).status() === 200);
   await plain.close();
 
-  // --- The presenter's reset. A seed listing that sold out comes back, and (in chain mode) an
-  // escrow a demo order still holds is closed instead of left locked.
+  // --- The presenter's reset. A seed listing that sold out comes back.
   const mode = (await (await fetch(`${BASE}/api/demo/session`)).json()).mode;
   if (mode === "key") check("reset tanpa demo key ditolak 401", (await fetch(`${BASE}/api/demo/reset`, { method: "POST" })).status === 401);
   await admin.from("listings").update({ status: "sold" }).eq("id", SEED_TOUCHED);
-  // One more purchase by the demo buyer, which also expires the catalogue cache. In chain mode it
-  // is an escrow still holding money when the reset comes.
-  let heldEscrow = null;
-  const extra = await buyer.context.request.post(`${BASE}/api/orders`, {
-    data: { listingId: L3, quantity: 1, chain: CHAIN },
-    headers: CHAIN ? { "x-demo-key": DEMO_KEY } : {},
-  });
-  if (CHAIN) {
-    const extraId = extra.ok() ? (await extra.json()).id : "";
-    const held = (await orderOf(L3)).find((o) => o.id === extraId);
-    heldEscrow = held?.onchain_listing_id ?? null;
-    check("pesanan chain yang masih menahan dana dibuat", !!heldEscrow);
-  }
+  // One more purchase by the demo buyer, which also expires the catalogue cache.
+  const extra = await buyer.context.request.post(`${BASE}/api/orders`, { data: { listingId: L3, quantity: 1 } });
   check("sebelum reset: listing seed yang habis hilang dari katalog", extra.ok() && !(await (await fetch(`${BASE}/events/ev-westlife-jakarta`)).text()).includes(SEED_TOUCHED));
 
   // From the Dev Panel, as a presenter would: two clicks, then the page loads again.
@@ -368,7 +342,7 @@ try {
   await buyer.page.goto(`${BASE}/tickets`, { waitUntil: "networkidle" });
   await buyer.page.getByRole("button", { name: /^Dev panel$/ }).click();
   await buyer.page.getByRole("button", { name: "Reset demo accounts" }).click();
-  const reloaded = buyer.page.waitForEvent("load", { timeout: CHAIN ? 90000 : 30000 });
+  const reloaded = buyer.page.waitForEvent("load", { timeout: 30000 });
   await buyer.page.getByRole("button", { name: "Sure? Deletes the demo accounts' orders" }).click();
   await reloaded;
   await buyer.page.waitForLoadState("networkidle");
@@ -393,10 +367,6 @@ try {
   }
   check("reset: listing seed yang habis dijual lagi", JSON.stringify(await listingOf(SEED_TOUCHED)) === JSON.stringify({ quantity: 2, status: "active" }));
   check("reset: katalog langsung ikut", (await (await fetch(`${BASE}/events/ev-westlife-jakarta`)).text()).includes(SEED_TOUCHED));
-  if (CHAIN) {
-    const live = await (await fetch(`${BASE}/api/chain/listing/${heldEscrow}`)).json();
-    check("reset: escrow yang masih terkunci dikembalikan ke pembeli di kontrak", live.status === "Refunded", live.status ?? live.error);
-  }
 
   const links2 = await buyer.page.locator('a[href^="/tickets/or-"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")));
   check("reset: tiket saya menampilkan semua pesanan demo", links2.filter((h) => h.startsWith("/tickets/or-demo-")).length === demoOrders.length, links2.join(" "));

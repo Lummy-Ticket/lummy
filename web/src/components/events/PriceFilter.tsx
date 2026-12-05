@@ -9,7 +9,6 @@ import { useActiveLang, useFormatters, useT } from "@/lib/i18n";
 
 // Price as a dropdown that looks like the city menu, so the toolbar stays one row
 // of equal controls. The slider lives in the panel instead of taking a row of its own.
-// It is in rupiah: shows priced in USDC have no place on it, so it says so (QA, 24 Oct).
 export function PriceFilter({
   min,
   max,
@@ -92,10 +91,7 @@ export function PriceFilter({
             )}
           </div>
           <p className="text-xs text-neutral-gray mt-0.5">
-            {t(
-              "Cheapest resale ticket per event. Narrowing it leaves out the shows priced in USDC.",
-              "Tiket resale termurah per event. Kalau dipersempit, acara yang dihargai USDC tidak ikut."
-            )}
+            {t("Cheapest resale ticket per event.", "Tiket resale termurah per event.")}
           </p>
 
           <DualRangeSlider

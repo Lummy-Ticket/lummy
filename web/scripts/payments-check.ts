@@ -8,13 +8,12 @@
  * refund when they are not. With WEBHOOK_LIVE=1 (BASE is the address registered at Xendit), money
  * paid at Xendit alone has to reach the hold through Xendit's own webhook.
  *
- * The paid order then has to reach the public ledger on Arbitrum Sepolia by itself (docs/09 §7),
- * and a claim and a staff ruling on it have to follow it there; a third account, made staff for the
- * run, rules. LEDGER=0 skips that part, for a server without the ledger key.
+ * A claim on the paid order and a staff ruling on it then settle it; a third account, made staff
+ * for the run, rules.
  *
  * At the end staff see the payment that is owed back and record its refund, which a late webhook
  * cannot undo, and then cancel the show while someone is paying: the open QRIS stops, its seat stays
- * off sale, and the show's paid QRIS order is refunded on the public record with the reason.
+ * off sale, and the show's paid QRIS order is refunded with the reason.
  *
  * The two accounts are made for the run and signed in with an admin link, so no email is sent and
  * no demo key is needed; everything it made, accounts included, is deleted at the end. It writes to
@@ -31,9 +30,6 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Browser, type BrowserContext } from "playwright-core";
-import { createPublicClient, http, keccak256, toHex, zeroAddress, type Address } from "viem";
-import { arbitrumSepolia } from "viem/chains";
-import { ledgerAbi } from "../src/lib/chain/abi";
 import { MATERAI } from "../src/lib/mock/util";
 import { recheckClosedHolds } from "../src/lib/payments/checkout";
 import { xenditConfig } from "../src/lib/payments/xendit";
@@ -47,8 +43,6 @@ const EXEC = process.env.CHROME ?? "/opt/google/chrome/chrome";
 const XENDIT_KEY = process.env.XENDIT_SECRET_KEY ?? "";
 const TOKEN = process.env.XENDIT_WEBHOOK_TOKEN ?? "";
 const WEBHOOK_LIVE = process.env.WEBHOOK_LIVE === "1";
-const LEDGER = process.env.LEDGER !== "0";
-const RPC = process.env.LUMMY_RPC_URL ?? "https://sepolia-rollup.arbitrum.io/rpc";
 const RUN = Date.now().toString(36);
 const BUYER_EMAIL = `payments-check-${RUN}-buyer@example.com`;
 const SELLER_EMAIL = `payments-check-${RUN}-seller@example.com`;
@@ -71,11 +65,6 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Admin = ReturnType<typeof createClient<Database>>;
 type Reply = { status: number; body: Record<string, unknown> };
-type LedgerHistory = {
-  source?: string;
-  events?: { kind: string; amount?: string; toBuyer?: string; toSeller?: string; reason?: string }[];
-  live?: { status: string; disputed: boolean; buyer: string; seller: string };
-};
 
 /** Signs an account in the way its email link would, with a link the admin key makes (none is sent). */
 async function signIn(admin: Admin, browser: Browser, email: string): Promise<BrowserContext> {
@@ -135,20 +124,6 @@ async function main() {
   /** Moves a hold's clock back, as if its time ran out ten minutes ago. */
   const ageHold = (id: string) =>
     admin.from("payments").update({ expires_at: new Date(Date.now() - 10 * 60_000).toISOString(), checked_at: null }).eq("id", id);
-  /** The public record of one order, as the proof page reads it. */
-  const historyOf = async (recordId: string) => {
-    const r = await fetch(`${BASE}/api/chain/history/${recordId}`);
-    return { status: r.status, body: (await r.json().catch(() => ({}))) as LedgerHistory };
-  };
-  /** Asks again until `done` holds or a minute has passed; the chain needs a few seconds per step. */
-  const until = async <T,>(read: () => Promise<T>, done: (v: T) => boolean) => {
-    let v = await read();
-    for (let i = 0; i < 40 && !done(v); i++) {
-      await sleep(1500);
-      v = await read();
-    }
-    return v;
-  };
 
   const userIds: string[] = [];
   const browser = await chromium.launch({ executablePath: EXEC, args: ["--no-sandbox"] });
@@ -268,51 +243,18 @@ async function main() {
     const stranger = await webhook(TOKEN, { payment_request_id: "pr-00000000-0000-4000-8000-000000000000", reference_id: "pay-000000000000" });
     check("a webhook for a payment that is not ours is acknowledged and ignored", stranger.status === 200 && stranger.body.ignored === true, JSON.stringify(stranger));
 
-    // --- The public record (docs/09 §7): the paid order reaches LummyLedger by itself a moment
-    // later, and the buyer's claim and the staff ruling follow it there. Nothing personal goes on chain.
-    if (LEDGER) {
+    // --- A claim on the QRIS order, and a staff ruling on it, settle it.
+    {
       const orderId = o1[0]?.id ?? "";
-      const recordId = keccak256(toHex(`lummy:order:${orderId}`));
-      const ledgerRow = async () =>
-        (await admin.from("orders").select("ledger_id, ledger_status, ledger_contract, ledger_error").eq("id", orderId).single()).data;
-      const history = () => historyOf(recordId);
-
-      const lr = await until(ledgerRow, (r) => r?.ledger_status === "Open" || !!r?.ledger_error);
-      check("the paid order reaches the public ledger by itself", lr?.ledger_status === "Open" && lr.ledger_id === recordId, JSON.stringify(lr));
-      const h1 = await history();
-      const first = h1.body.events?.[0];
-      check(
-        "its proof reads as paid, in rupiah, from the ledger contract",
-        h1.status === 200 && h1.body.source === "ledger" && first?.kind === "Paid" && first.amount === String(PRICE) && h1.body.live?.status === "DisputeWindow",
-        JSON.stringify(h1).slice(0, 300)
-      );
-      check(
-        "and names nobody: no account, email or address of either side",
-        h1.status === 200 && !/Payments|example\.com/.test(JSON.stringify(h1.body)) && h1.body.live?.buyer === zeroAddress && h1.body.live?.seller === zeroAddress,
-        JSON.stringify(h1.body.live)
-      );
-      const pc = createPublicClient({ chain: arbitrumSepolia, transport: http(RPC) });
-      const used = lr?.ledger_contract
-        ? await pc.readContract({ address: lr.ledger_contract as Address, abi: ledgerAbi, functionName: "paymentUsed", args: [keccak256(toHex(`lummy:xendit:${prId}`))] })
-        : false;
-      check("the contract holds this payment as used, so it can never back a second order", used === true, String(used));
-
-      const claim = await api(buyerCtx, "POST", `/api/orders/${orderId}`, { action: "dispute", reason: "NOT_DELIVERED", note: "uji buku besar" });
+      const orderRow = async () => (await admin.from("orders").select("escrow_status, disputed").eq("id", orderId).single()).data;
+      const claim = await api(buyerCtx, "POST", `/api/orders/${orderId}`, { action: "dispute", reason: "NOT_DELIVERED", note: "uji klaim" });
       check("the buyer files a claim on the QRIS order", claim.status === 200, JSON.stringify(claim));
-      const h2 = await until(history, (h) => !!h.body.events?.some((e) => e.kind === "DisputeRaised"));
-      check("the claim reaches the record", !!h2.body.events?.some((e) => e.kind === "DisputeRaised") && h2.body.live?.disputed === true, JSON.stringify(h2.body.live));
-
+      const claimed = await orderRow();
+      check("the claim freezes the order", claimed?.disputed === true && claimed.escrow_status !== "Released", JSON.stringify(claimed));
       const ruled = await api(staffCtx, "POST", `/api/orders/${orderId}`, { action: "verdict", remedy: "REFUND_FULL" });
       check("staff rule a full refund", ruled.status === 200, JSON.stringify(ruled));
-      const h3 = await until(history, (h) => h.body.live?.status === "Refunded");
-      const verdict = h3.body.events?.find((e) => e.kind === "Resolved");
-      check(
-        "the ruling reaches the record: all of it back to the buyer",
-        h3.body.live?.status === "Refunded" && verdict?.toBuyer === String(PRICE) && verdict?.toSeller === "0",
-        JSON.stringify(h3.body).slice(0, 300)
-      );
-      const mirrored = await until(ledgerRow, (r) => r?.ledger_status === "Refunded");
-      check("and the order notes the record is final", mirrored?.ledger_status === "Refunded" && !mirrored.ledger_error, JSON.stringify(mirrored));
+      const after = await orderRow();
+      check("the ruling refunds the order", after?.escrow_status === "Refunded", JSON.stringify(after));
     }
 
     // --- Cancelling gives the seat back.
@@ -469,7 +411,7 @@ async function main() {
     );
 
     // --- The organiser cancels the show while someone is paying: the open QRIS stops with it, its
-    // seat stays off sale, and the show's paid QRIS order is refunded on the public record too.
+    // seat stays off sale, and the show's paid QRIS order is refunded too.
     const lastHold = await api(staffCtx, "POST", "/api/payments", { listingId: L_RATE, quantity: 1 });
     const pc = String(lastHold.body.id ?? "");
     check("someone is paying when the show is cancelled", lastHold.status === 200 && (await payment(pc))?.status === "pending", JSON.stringify(lastHold));
@@ -480,16 +422,13 @@ async function main() {
       JSON.stringify(cancelShow)
     );
     check("and its seat does not go back on sale", (await listing(L_RATE))?.status === "cancelled", JSON.stringify(await listing(L_RATE)));
-    if (LEDGER) {
-      const o4 = (await ordersOf(p4))[0]?.id ?? "";
-      const h4 = await until(() => historyOf(keccak256(toHex(`lummy:order:${o4}`))), (h) => h.body.live?.status === "Refunded");
-      const back = h4.body.events?.find((e) => e.kind === "Refunded");
-      check(
-        "the cancelled show's QRIS order is refunded on the public record, with the reason",
-        h4.body.live?.status === "Refunded" && back?.reason === "EventCancelled" && back.amount === String(PRICE),
-        JSON.stringify(h4.body).slice(0, 300)
-      );
-    }
+    const o4 = (await ordersOf(p4))[0]?.id ?? "";
+    const o4Row = (await admin.from("orders").select("escrow_status, auto_refund_reason").eq("id", o4).single()).data;
+    check(
+      "the cancelled show's QRIS order is refunded, with the reason",
+      o4Row?.escrow_status === "Refunded" && o4Row.auto_refund_reason === "EVENT_CANCELLED",
+      JSON.stringify(o4Row)
+    );
     await Promise.all([buyerCtx.close(), sellerCtx.close(), staffCtx.close()]);
   } catch (e) {
     check("check ran to the end", false, (e as Error).message.split("\n")[0].slice(0, 200));

@@ -1,13 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, isBuyable, listingWhere, rupiah, signInSample, test } from "./support";
+import { expect, isBuyable, listingWhere, signInSample, test } from "./support";
 
 // The pages testers and buyers use, checked by axe against WCAG 2.1 A and AA on a phone. Serious
 // and critical problems fail; the rest is listed in the report for the next pass. Motion is reduced
 // and the page's heading awaited first, so an entrance still fading in is not read as faint text.
 
 // A listing on a show still to come, by what it is: every show is real and passes (tasks 11.8).
-const ON_SALE = listingWhere("a rupiah listing on sale", (l, e) => rupiah(e) && isBuyable(l));
+const ON_SALE = listingWhere("a listing on sale", (l) => isBuyable(l));
 const PUBLIC = ["/", "/events", `/events/${ON_SALE.eventId}`, "/how-it-works", "/login"];
 const SIGNED_IN = ["/tickets", "/sell", `/checkout?listing=${ON_SALE.id}&qty=${ON_SALE.splittable ? 1 : ON_SALE.quantity}`];
 

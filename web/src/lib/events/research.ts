@@ -23,8 +23,6 @@ export type RequestForResearch = {
   startsAt: string;
   venue: string;
   city: string;
-  country: string;
-  currency: "IDR" | "USDC";
   organizerRef: string;
   pdfTier: string;
   printedPrice: number | null;
@@ -103,7 +101,7 @@ export const REPORT_TOOL = {
           required: ["name", "price", "source"],
           properties: {
             name: { type: "string", description: "The category as the organiser names it." },
-            price: { type: "number", description: "Official price per ticket before tax and fees: rupiah for a show in Indonesia, US dollars abroad. 0 when not found." },
+            price: { type: "number", description: "Official price per ticket in rupiah, before tax and fees. 0 when not found." },
             source: url,
           },
         },
@@ -154,8 +152,8 @@ export function researchPrompt(r: RequestForResearch) {
     "A seller asks for this show to be added to the catalogue:",
     `- Title: ${r.title}`,
     `- When (UTC): ${local}`,
-    `- Venue: ${r.venue}, ${r.city}, ${r.country}`,
-    `- Paid in: ${r.currency === "USDC" ? "USDC (a show abroad, prices in US dollars)" : "rupiah"}`,
+    `- Venue: ${r.venue}, ${r.city}, Indonesia`,
+    "- Paid in: rupiah",
     `- Official page the seller gave: ${r.organizerRef}`,
     ...(r.pdfTier ? [`- The seller's own ticket: ${r.pdfTier}${r.printedPrice ? `, printed price ${r.printedPrice}` : ""} (not checked)`] : []),
     "",

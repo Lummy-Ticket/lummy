@@ -10,7 +10,7 @@ import { Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FEATURES } from "@/lib/features";
 import { NativeSelect } from "@/components/ui/select-menu";
-import { REQUEST_CATEGORIES, REQUEST_COUNTRIES, checkRequest, currencyOf, faceValuesOf, localStart } from "@/lib/events/requests";
+import { REQUEST_CATEGORIES, checkRequest, faceValuesOf, localStart } from "@/lib/events/requests";
 import { RequestError, fileEventRequest } from "@/lib/events/requests-client";
 import { useCategoryLabel, useT } from "@/lib/i18n";
 import { publicSellerName } from "@/lib/listings/rules";
@@ -36,7 +36,6 @@ export function EventRequestForm({ prefill, onDone }: { prefill?: RequestPrefill
   const [time, setTime] = useState("19:00");
   const [venue, setVenue] = useState("");
   const [city, setCity] = useState("");
-  const [country, setCountry] = useState("ID");
   const [category, setCategory] = useState<Category>("Music");
   const [link, setLink] = useState("");
   const [tier, setTier] = useState(prefill?.tier ?? "");
@@ -44,11 +43,10 @@ export function EventRequestForm({ prefill, onDone }: { prefill?: RequestPrefill
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const usdc = currencyOf(country) === "USDC";
 
   const submit = async () => {
-    const startsAt = localStart(date, time, country);
-    const body = { title, startsAt, venue, city, country, category, organizerRef: link, pdfTier: tier, printedPrice: price ? Number(price.replace(/[^\d.]/g, "")) : null, note };
+    const startsAt = localStart(date, time);
+    const body = { title, startsAt, venue, city, category, organizerRef: link, pdfTier: tier, printedPrice: price ? Number(price.replace(/[^\d.]/g, "")) : null, note };
     const checked = checkRequest(body);
     if (!checked.ok) return setError(t(checked.error.en, checked.error.id));
     setError(null);
@@ -61,7 +59,7 @@ export function EventRequestForm({ prefill, onDone }: { prefill?: RequestPrefill
         const v = checked.value;
         addSample({
           submittedBy: publicSellerName(user?.name ?? ""),
-          title: v.title, dateISO: v.startsAt, venue: v.venue, city: v.city, country: v.country, currency: currencyOf(v.country),
+          title: v.title, dateISO: v.startsAt, venue: v.venue, city: v.city,
           category: v.category, faceValues: faceValuesOf(v), pdfTier: v.pdfTier, organizerRef: v.organizerRef, note: v.note || undefined,
           ticketChecked: false, forgeryScore: 0, pdfSuspicious: false,
         });
@@ -113,24 +111,13 @@ export function EventRequestForm({ prefill, onDone }: { prefill?: RequestPrefill
           <span className="text-xs text-neutral-gray">{t("City", "Kota")}</span>
           <input data-req-city value={city} onChange={(e) => setCity(e.target.value)} className={field} />
         </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-xs text-neutral-gray">{t("Country", "Negara")}</span>
-          <NativeSelect value={country} onChange={(e) => setCountry(e.target.value)}>
-            {REQUEST_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.en, c.id)}</option>)}
-          </NativeSelect>
-        </label>
-        <label className="flex flex-col gap-1.5">
+        <label className="flex flex-col gap-1.5 sm:col-span-2">
           <span className="text-xs text-neutral-gray">{t("Category", "Kategori")}</span>
           <NativeSelect value={category} onChange={(e) => setCategory(e.target.value as Category)}>
             {REQUEST_CATEGORIES.map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
           </NativeSelect>
         </label>
       </div>
-      {usdc && (
-        <p className="text-xs text-neutral-gray -mt-1">
-          {t("A show abroad is paid in test USDC from the buyer's wallet.", "Acara luar negeri dibayar dengan USDC uji dari wallet pembeli.")}
-        </p>
-      )}
       <label className="flex flex-col gap-1.5">
         <span className="text-xs text-neutral-gray">{t("Link to the organiser's official page", "Link halaman resmi penyelenggara")}</span>
         <input data-req-link type="url" inputMode="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} className={field} />
@@ -142,8 +129,8 @@ export function EventRequestForm({ prefill, onDone }: { prefill?: RequestPrefill
           <input value={tier} onChange={(e) => setTier(e.target.value)} placeholder="CAT 1" className={field} />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs text-neutral-gray">{usdc ? t("Its printed price (US$)", "Harga tercetaknya (US$)") : t("Its printed price (Rp)", "Harga tercetaknya (Rp)")}</span>
-          <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" className={field} />
+          <span className="text-xs text-neutral-gray">{t("Its printed price (Rp)", "Harga tercetaknya (Rp)")}</span>
+          <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="numeric" className={field} />
         </label>
       </div>
       <label className="flex flex-col gap-1.5">
