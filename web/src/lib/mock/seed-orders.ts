@@ -4,12 +4,12 @@
 // catalogue, on one of its listings, and takes that show's own dates (decided 29 Oct 2026, when the
 // made-up "Lummy ... (sample)" shows went).
 //
-// - or-seed-1, upcoming: the soonest rupiah show at least two days away, on a listing that is not
+// - or-seed-1, upcoming: the soonest show at least two days away, on a listing that is not
 //   its cheapest, so a demo purchase there never sits next to an identical card.
-// - or-seed-2, window running: only while a rupiah show really ended in the last 48 hours. On other
+// - or-seed-2, window running: only while a show really ended in the last 48 hours. On other
 //   days a demo reaches this phase with "Mark event as finished" on the upcoming order.
-// - or-seed-3, 4 and 5, settled: the latest rupiah show whose window has closed. One paid out by
-//   itself, one with a claim the staff still have to rule on (against the sample seller, so her
+// - or-seed-3, 4 and 5, settled: the latest show whose window has closed. One paid out by itself,
+//   one with a claim the staff still have to rule on (always against the sample seller, so her
 //   dashboard has a claim to answer), and one the staff refunded.
 import { DISPUTE_WINDOW_H, EVENT_DURATION_H, SELLER_PENALTY_PCT } from "./escrow";
 import { DEMO_USERS, SEED_LISTINGS, eventArt, isBuyable, seedEvents, type SeedEvent } from "./seed";
@@ -89,8 +89,11 @@ export function seedOrders(now: number = Date.now()): Order[] {
     }));
 
     // Turned away because the code had been used already: filed the night of the show, still with the staff.
+    // Against the sample seller even at a show where she sold nothing, so her dashboard always has a
+    // claim to answer: the latest finished show moves on as the calendar does.
     const claimed = hers ?? pick(1);
     orders.push(order("or-seed-4", past, claimed, 1, {
+      sellerName: SAMPLE_SELLER,
       escrowStatus: "DISPUTED",
       createdAtISO: iso(S - 14 * DAY),
       eventEndedAtISO: iso(E),

@@ -121,7 +121,7 @@ test.describe("user tasks", { tag: "@smoke" }, () => {
     await dialog.getByText("gate-scanner-rejected.jpg").click();
     await expect(dialog.getByText("KUAT").first()).toBeVisible();
     await dialog.getByRole("checkbox").check();
-    await dialog.getByRole("button", { name: "Kirim sengketa" }).click();
+    await dialog.getByRole("button", { name: "Kirim klaim" }).click();
     // The payout waits for the decision, with no date of its own, and no empty quote for a claim without a note.
     await expect(page.getByText("Menunggu putusan klaim")).toBeVisible();
     await expect(page.getByText(/Cair otomatis pada/)).toHaveCount(0);
