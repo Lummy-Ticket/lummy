@@ -1,8 +1,9 @@
 // How the beta is going, for staff (tasks 11.7): counted from the tables the app already writes,
 // with no tracker in the browser. Four rolling weeks and the total; the demo accounts are left out,
-// the team's own accounts are not (they are few, and the page says so).
+// the team's own accounts are not (they are few, and the page says so). Above them, the launch's
+// go/no-go: real-money orders that went the whole way, outside the team (lib/admin/metrics, goNoGo).
 import { NextResponse } from "next/server";
-import type { BetaMetrics, MetricRow } from "@/lib/admin/metrics";
+import { goNoGo, type BetaMetrics, type MetricRow } from "@/lib/admin/metrics";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { DEMO_EMAIL_DOMAIN } from "@/lib/supabase/demo";
 import { currentUser } from "@/lib/supabase/session";
@@ -32,14 +33,16 @@ export async function GET() {
   }
   const real = (id: string | null | undefined) => !!id && !demo.has(id);
 
-  const [profiles, listings, requests, orders, claims] = await Promise.all([
-    admin.from("profiles").select("id, created_at"),
+  const [profiles, listings, requests, orders, claims, payments] = await Promise.all([
+    admin.from("profiles").select("id, created_at, role"),
     admin.from("listings").select("seller_id, created_at, pdf_suspicious, forgery_score, cleared_at").not("seller_id", "is", null),
     admin.from("event_requests").select("submitted_by, created_at"),
-    admin.from("orders").select("buyer_id, created_at"),
+    admin.from("orders").select("buyer_id, seller_id, created_at, escrow_status, payment_id"),
     admin.from("disputes").select("opened_at, orders!inner(buyer_id)"),
+    // QRIS only: the paid USDC orders of the archived rail (provider "escrow") were the team's own.
+    admin.from("payments").select("id, test_mode").eq("status", "paid").eq("provider", "xendit"),
   ]);
-  const error = profiles.error ?? listings.error ?? requests.error ?? orders.error ?? claims.error;
+  const error = profiles.error ?? listings.error ?? requests.error ?? orders.error ?? claims.error ?? payments.error;
   if (error) return fail(500, error.message);
 
   const now = Date.now();
@@ -72,6 +75,19 @@ export async function GET() {
   // How long a held listing waited for a person, over the ones cleared so far.
   const waits = flagged.filter((l) => l.cleared_at).map((l) => (Date.parse(l.cleared_at!) - Date.parse(l.created_at)) / 3_600_000);
   const reviewHours = waits.length ? Math.round((waits.reduce((a, b) => a + b, 0) / waits.length) * 10) / 10 : null;
-  const body: BetaMetrics = { rows, reviewHours, since: new Date(now - WEEKS * 7 * DAY).toISOString() };
+  // The go/no-go: real money only, outside the team.
+  const staff = new Set((profiles.data ?? []).filter((p) => p.role === "admin").map((p) => p.id));
+  const testMode = new Map((payments.data ?? []).map((p) => [p.id, p.test_mode]));
+  const launch = goNoGo(
+    (orders.data ?? []).map((o) => ({
+      buyerId: o.buyer_id,
+      sellerId: o.seller_id,
+      status: o.escrow_status,
+      testMode: o.payment_id ? (testMode.get(o.payment_id) ?? null) : null,
+    })),
+    (id) => !!id && staff.has(id),
+    (id) => !!id && demo.has(id)
+  );
+  const body: BetaMetrics = { rows, reviewHours, since: new Date(now - WEEKS * 7 * DAY).toISOString(), goNoGo: launch };
   return NextResponse.json(body, { headers: noStore });
 }

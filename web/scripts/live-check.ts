@@ -9,6 +9,7 @@
 import { FEATURES } from "../src/lib/features";
 import { PENALTY_NOTE, penaltyNoteFor } from "../src/lib/mock/escrow";
 import { FEE_LABEL, launchFee, platformFee } from "../src/lib/mock/util";
+import { goNoGo, type GoNoGoOrder } from "../src/lib/admin/metrics";
 import { CAP_PCT, SEED_LISTINGS, capOf, seedEvents } from "../src/lib/mock/seed";
 import { inPriceBand, priceBand } from "../src/lib/listings/rules";
 import { moneyIsReal, moneyNow, paidListingAllowed, unpaidOrderAllowed } from "../src/lib/orders/unpaid";
@@ -106,6 +107,21 @@ check(
   FEATURES.serviceFee ? "fee: charged, and the breakdown says 5%" : "fee: waived for the beta, and the breakdown says so",
   FEATURES.serviceFee ? platformFee(1_000_000) === 50_000 && FEE_LABEL.en.includes("5%") : platformFee(1_000_000) === 0 && FEE_LABEL.en.includes("beta") && FEE_LABEL.id.includes("beta")
 );
+
+// The launch's go/no-go counts only real money outside the team, paid out to the seller (plan of
+// 1 and 2 Dec 2026): a test-mode or simulated order, a staff buyer and a demo account never count.
+{
+  const o = (buyerId: string, status: string, testMode: boolean | null, sellerId = "s"): GoNoGoOrder => ({ buyerId, sellerId, status, testMode });
+  const g = goNoGo(
+    [
+      o("fan1", "Released", false), o("fan2", "Released", false), o("fan3", "Funded", false), o("fan4", "Refunded", false),
+      o("fan5", "Released", true), o("fan6", "Released", null), o("staff", "Released", false), o("demo", "Released", false), o("fan7", "Released", false, "demo"),
+    ],
+    (id) => id === "staff",
+    (id) => id === "demo"
+  );
+  check("go/no-go: two real orders paid out count, nothing else", g.done === 2 && g.open === 1 && g.refunded === 1 && g.testDone === 1 && g.target === 10, JSON.stringify(g));
+}
 
 // The payout account changes only with a sign-in made in the last minutes (audit M7): a session
 // stolen earlier, or refreshed for days, cannot send a seller's money elsewhere.
