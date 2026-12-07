@@ -5,10 +5,12 @@
  * as they were, clears the attempt counts and staff file reads the demo and check accounts left
  * during the run (what was cleaned by hand on 5 Dec 2026), then compares with the snapshot.
  *
- * It fails on what a check made and left: an example.com account, a show ev-zz-..., a row naming a
- * demo or check account or show, a file whose listing or order is gone. It also fails when an
- * account that was there is gone, or a core table has fewer rows than before. Any other difference
- * (a real person's doing during the run) is printed as a NOTE and passes.
+ * Tables are compared row by row, by id (the snapshot keeps ids, never rows). It fails on what a
+ * check made and left: an example.com account, a show ev-zz-..., a row naming a check account or
+ * show, a row that appeared dated before the run, a file whose listing or order is gone. It also
+ * fails when an account, or a row of a core table, that was there before is gone. The demo reset's
+ * rows (dated in the past, how many depends on the date) and a real person's doing during the run
+ * are printed as a NOTE and pass.
  *
  *   npx tsx scripts/deep-state.ts save /tmp/deep/state.json
  *   npx tsx scripts/deep-state.ts finish /tmp/deep/state.json
@@ -31,12 +33,41 @@ const CORE = ["events", "tiers", "listings", "orders", "payments", "disputes", "
 /** What a check's rows carry: its shows' and listings' ids, and its accounts' domains. */
 const MARKERS = ["ev-zz-", "ls-zz-", "@example.com", "@example.org", "@example.net", "@demo.lummy.id"];
 
+/** Each table's primary key, where it is not `id`. */
+const PRIMARY: Record<string, string[]> = { beta_feedback: ["account_id"], disputes: ["order_id"], listing_barcodes: ["listing_id", "barcode_hmac"] };
+/** Ids of a check's demo data (lib/mock/seed-orders, api/demo/reset), which the reset dates in the past. */
+const DEMO_ID = /"(?:or|ls)-demo-/;
+
+type Rows = { key: string; ids: string[]; demo: string[] };
 type State = {
   at: string;
   counts: Record<string, number | null>;
+  /** Each table's row ids (never the rows), and which of them are the demo accounts'. */
+  rows?: Record<string, Rows | null>;
   objects: string[];
   users: { id: string; test: boolean; demo: boolean }[];
   demoProfiles: Record<string, unknown>[];
+};
+
+/** Every row of a table, ordered by its key; null when the key cannot be read (a view without it). */
+async function rowsOf(name: string): Promise<{ key: string; rows: Record<string, unknown>[] } | null> {
+  const cols = PRIMARY[name] ?? ["id"];
+  const all: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = admin.from(name).select("*");
+    for (const c of cols) q = q.order(c);
+    const { data, error } = await q.range(from, from + 999);
+    if (error) return null;
+    all.push(...(data as Record<string, unknown>[]));
+    if (data.length < 1000) break;
+  }
+  return { key: cols.join("+"), rows: all };
+}
+const idOf = (key: string, row: Record<string, unknown>) => key.split("+").map((c) => String(row[c])).join("+");
+/** A row of the demo accounts: theirs by id, or the demo reset's own (or-demo-..., ls-demo-...). */
+const isDemoRow = (row: Record<string, unknown>, demoIds: string[]) => {
+  const text = JSON.stringify(row);
+  return DEMO_ID.test(text) || demoIds.some((id) => text.includes(id));
 };
 
 /** Every table and view the Data API serves, from its own description. */
@@ -97,9 +128,16 @@ async function save() {
   const all = await users();
   const demoIds = all.filter((u) => isDemoEmail(u.email)).map((u) => u.id);
   const demoProfiles = demoIds.length ? ((await admin.from("profiles").select("*").in("id", demoIds)).data ?? []) : [];
+  const names = await tables();
+  const rows: Record<string, Rows | null> = {};
+  for (const name of names) {
+    const r = await rowsOf(name);
+    rows[name] = r && { key: r.key, ids: r.rows.map((x) => idOf(r.key, x)), demo: r.rows.filter((x) => isDemoRow(x, demoIds)).map((x) => idOf(r.key, x)) };
+  }
   const state: State = {
     at,
-    counts: await counts(await tables()),
+    counts: await counts(names),
+    rows,
     objects: await objects(),
     users: all.map((u) => ({ id: u.id, test: isTestAddress(u.email), demo: isDemoEmail(u.email) })),
     demoProfiles,
@@ -151,12 +189,53 @@ async function finish() {
   if (zz.length) fail(`check shows left: ${zz.map((e) => e.id).join(", ")}`);
   else pass("no check show (ev-zz-) left");
 
-  // --- Every table: same count, or the difference explained.
-  const testIds = new Set([...demoIds, ...strayTest.map((u) => u.id)]);
+  // --- Every table, row by row: the same ids, or each difference explained. A row that appeared
+  // dated before the run can only be a check's (people's rows are dated when they are made), unless
+  // it is the demo reset's: its seed is dated in the past and depends on the calendar (or-demo-2
+  // exists only while a show ended in the last 48 hours).
+  const strayIds = strayTest.map((u) => u.id);
+  const testIds = new Set([...demoIds, ...strayIds]);
   const after = await counts(Object.keys(before.counts));
+  const since = Date.parse(before.at) - 60_000; // the runner's clock against the database's
   let same = 0;
   for (const [name, was] of Object.entries(before.counts)) {
     const is = after[name];
+    const had = before.rows?.[name];
+    const now = had ? await rowsOf(name) : null;
+    if (had && now) {
+      const known = new Set(had.ids);
+      const nowIds = new Set(now.rows.map((r) => idOf(had.key, r)));
+      const added = now.rows.filter((r) => !known.has(idOf(had.key, r)));
+      const removed = had.ids.filter((id) => !nowIds.has(id));
+      if (!added.length && !removed.length) {
+        same++;
+        continue;
+      }
+      const sorted = { demo: [] as string[], check: [] as string[], backdated: [] as string[], people: [] as string[] };
+      for (const r of added) {
+        const id = idOf(had.key, r);
+        const text = JSON.stringify(r);
+        const made = Date.parse(String(r.created_at ?? r.at ?? ""));
+        if (isDemoRow(r, demoIds)) sorted.demo.push(id);
+        else if (MARKERS.some((m) => text.includes(m)) || strayIds.some((s) => text.includes(s))) sorted.check.push(id);
+        else if (!Number.isNaN(made) && made < since) sorted.backdated.push(id);
+        else sorted.people.push(id);
+      }
+      const demoBefore = new Set(had.demo);
+      const goneDemo = removed.filter((id) => demoBefore.has(id));
+      const goneOther = removed.filter((id) => !demoBefore.has(id));
+      const few = (ids: string[]) => ids.slice(0, 3).join(", ") + (ids.length > 3 ? ` and ${ids.length - 3} more` : "");
+      if (sorted.check.length) fail(`${name}: ${sorted.check.length} row(s) of a check left: ${few(sorted.check)}`);
+      if (sorted.backdated.length) fail(`${name}: ${sorted.backdated.length} row(s) appeared during the run dated before it, so a check made them: ${few(sorted.backdated)}`);
+      if (goneOther.length && CORE.includes(name)) fail(`${name}: ${goneOther.length} row(s) that were there before are gone: ${few(goneOther)}`);
+      const parts: string[] = [];
+      if (sorted.demo.length || goneDemo.length) parts.push(`demo reset, +${sorted.demo.length} -${goneDemo.length} (${few([...sorted.demo, ...goneDemo.map((id) => `-${id}`)])})`);
+      if (sorted.people.length) parts.push(`${sorted.people.length} made during the run, not by a check (${few(sorted.people)})`);
+      if (goneOther.length && !CORE.includes(name)) parts.push(`${goneOther.length} gone (${few(goneOther)})`);
+      if (parts.length) note(`${name}: ${was} -> ${is}, ${parts.join("; ")}`);
+      continue;
+    }
+    // A table without a readable key: by count, as before.
     if (was === null || is === null) {
       note(`${name}: could not be counted`);
       continue;
