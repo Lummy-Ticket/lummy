@@ -65,7 +65,10 @@ async function fetchCatalogue(url: string, key: string): Promise<CatalogueData> 
         }]
       : []
   );
-  const listings: Listing[] = (ls.data ?? []).map((l) => ({
+  // Their listings leave with them: the browser gets the catalogue on every page, and a listing of
+  // a show it does not have would only carry the old show's ids and prices along.
+  const shown = new Set(events.map((e) => e.id));
+  const listings: Listing[] = (ls.data ?? []).filter((l) => shown.has(l.event_id)).map((l) => ({
     id: l.id,
     eventId: l.event_id,
     tierId: l.tier_id,
